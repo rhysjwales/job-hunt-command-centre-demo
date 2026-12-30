@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Email - Job hunt{% endblock %}
+{% block content %}
+<h1>Email</h1>
+
+<div class="grid-two">
+  <div class="card">
+    <h2>Check email</h2>
+    <form method="post" action="/email/upload" enctype="multipart/form-data" class="actions-row">
+      <input type="file" name="eml_file" accept=".eml,.txt" required>
+      <button type="submit" class="btn btn-primary">Read saved email</button>
+    </form>
+    <hr style="border:0; border-top:1px solid #1e293b; margin:12px 0;">
+    <form method="post" action="/email/gmail-fetch" style="margin-bottom:10px;">
+      <button type="submit" class="btn {% if gmail_configured %}btn-primary{% endif %}">
+        Fetch from Gmail (read and unread)
+      </button>
+      <span class="muted" style="margin-left:8px;">
+        {% if gmail_configured %}
+          Gmail is ready. This only reads mail.
+        {% else %}
+          Gmail is not connected yet.
+        {% endif %}
+      </span>
+    </form>
+    <form method="post" action="/email/imap-fetch">
+      <button type="submit" class="btn {% if imap_configured %}btn-emerald{% endif %}">
+        Check work mailbox
+      </button>
+      <span class="muted" style="margin-left:8px;">
+        {% if imap_configured %}Work mailbox is ready. This only reads mail and does not mark messages as read.{% else %}Work mailbox is not connected.{% endif %}
+      </span>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Paste email text</h2>
+    <form method="post" action="/email/paste">
+      <div class="actions-row">
+        <input type="text" name="sender" placeholder="Sender (optional)" style="flex:1;">
+        <input type="text" name="subject" placeholder="Subject (optional)" style="flex:1;">
+      </div>
+      <textarea name="body_text" rows="5" placeholder="Paste job alert email or employer reply here..." required></textarea>
+      <div style="margin-top:8px;">
+        <button type="submit" class="btn btn-primary">Read pasted text</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Suggested updates</h2>
+  <p class="muted">Nothing changes until you confirm. The app does not reply to employers.</p>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th class="hide-phone">Date</th>
+          <th class="col-status hide-phone">Type</th>
+          <th>Email</th>
+          <th class="hide-phone">Matched application</th>
+          <th class="hide-phone">Snippet</th>
+          <th class="hide-phone">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in proposals %}
+        <tr>
+          <td class="hide-phone" style="white-space:nowrap;">{{ p.received_at }}</td>
+          <td class="hide-phone">
+            <span class="badge {% if p.proposal_type in ('Interview', 'Offer') %}badge-emerald{% elif p.proposal_type == 'Rejected' %}badge-red{% elif p.proposal_type == 'Alert' %}badge-sky{% else %}badge-amber{% endif %}">
+              {{ p.proposal_type }}
+            </span>
+          </td>
+          <td>
+            <strong>{{ p.subject }}</strong>
+            <div class="cell-sub">{{ p.sender }}{% if p.proposal_type %} · {{ p.proposal_type }}{% endif %}</div>
+            {% if p.snippet %}<div class="cell-sub hide-desktop">{{ p.snippet }}</div>{% endif %}
+            {% if p.status == 'pending' %}
+            <div class="text-actions hide-desktop">
+              <form method="post" action="/email/proposals/{{ p.id }}/confirm">
+                <button type="submit">Confirm</button>
+              </form>
+              <form method="post" action="/email/proposals/{{ p.id }}/dismiss">
+                <button type="submit">Dismiss</button>
+              </form>
+            </div>
+            {% else %}
+            <div class="cell-sub hide-desktop">{{ p.status }}</div>
+            {% endif %}
+          </td>
+          <td class="hide-phone">
+            {% if p.matched_label %}
+              {{ p.matched_label }}
+            {% elif p.extracted_jobs_count %}
+              <span class="badge badge-sky">{{ p.extracted_jobs_count }} job(s) found</span>
+            {% else %}
+              <span class="muted">No tracker match</span>
+            {% endif %}
+          </td>
+          <td class="hide-phone muted">{{ p.snippet }}</td>
+          <td class="hide-phone" style="white-space:nowrap;">
+            {% if p.status == 'pending' %}
+              <form method="post" action="/email/proposals/{{ p.id }}/confirm" style="display:inline;">
+                <button type="submit" class="btn btn-sm btn-emerald">Confirm</button>
+              </form>
+              <form method="post" action="/email/proposals/{{ p.id }}/dismiss" style="display:inline;">
+                <button type="submit" class="btn btn-sm">Dismiss</button>
+              </form>
+            {% else %}
+              <span class="badge badge-slate">{{ p.status }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="muted">No emails waiting. Check Gmail or paste a message above.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

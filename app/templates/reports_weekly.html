@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Weekly report - Job hunt{% endblock %}
+{% block content %}
+<h1>Weekly report</h1>
+<form method="get" action="/reports/weekly" class="filters-form">
+  <label for="week_ending" class="muted">Week ending:</label>
+  <input type="date" id="week_ending" name="week_ending" value="{{ data.end }}">
+  <button type="submit" class="btn">Preview</button>
+  <a class="btn btn-emerald" href="/reports/weekly.pdf?week_ending={{ data.end }}">Download A4 PDF</a>
+  <a class="btn" href="/reports/weekly.md?week_ending={{ data.end }}">Download Markdown</a>
+  <a class="btn" href="/exports">Back to Exports</a>
+</form>
+{% if pdf_note %}<div class="alert-box alert-warn">{{ pdf_note }}</div>{% endif %}
+
+<div class="card at-a-glance">
+  <h2>Summary: {{ data.period_label }}</h2>
+  <ul>{% for l in data.insights.summary_lines %}<li>{{ l }}</li>{% endfor %}</ul>
+  <p><strong>Main bottleneck:</strong> {{ data.insights.bottleneck }}<br><strong>Next action:</strong> {{ data.insights.next_action }}</p>
+</div>
+
+<div class="grid-cards">
+  <div class="stat-card stat-sky"><div class="stat-value">{{ data.submitted_count }}</div><div class="stat-label">Submitted this week (previous week {{ data.prev_submitted_count }})</div></div>
+  <div class="stat-card"><div class="stat-value">{{ data.insights.response_rate }}%</div><div class="stat-label">Response rate</div></div>
+  <div class="stat-card stat-emerald"><div class="stat-value">{{ data.insights.interview_conversion }}%</div><div class="stat-label">Interview conversion</div></div>
+  <div class="stat-card stat-amber"><div class="stat-value">{{ data.stalled | length }}</div><div class="stat-label">Stalled, need follow-up</div></div>
+</div>
+
+<div class="card report-preview">
+  <iframe src="/reports/weekly/preview?week_ending={{ data.end }}" title="Print preview of the weekly report"></iframe>
+</div>
+
+<details class="card">
+  <summary>Markdown version</summary>
+  <pre class="pre-box">{{ markdown }}</pre>
+</details>
+{% endblock %}

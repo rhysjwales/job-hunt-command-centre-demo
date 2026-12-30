@@ -1,0 +1,86 @@
+# Fictional screening answers for Alex Morgan. Unknown questions pause automation.
+
+answers:
+  full_name: Alex Morgan
+  first_name: Alex
+  last_name: Morgan
+  email: alex.morgan@example.com
+  phone: 07700 900123
+  location: Riverdale, UK (fictional)
+  postcode_prefix: XX1
+  country: United Kingdom
+  linkedin: https://alex-morgan.example/profile
+  website: https://alex-morgan.example
+  github: https://alex-morgan.example/code
+  right_to_work_uk: 'Yes'
+  british_citizen: 'Yes'
+  require_sponsorship: 'No'
+  notice_period: Two weeks
+  availability: Two weeks
+  reason_for_leaving: Looking for a new role
+  salary_expectation_permanent: '42000'
+  salary_minimum_permanent: '32000'
+  contract_day_rate: '400'
+  driving_licence: 'Yes'
+  owns_car: 'No'
+  transport: Public transport
+  willing_to_travel: Occasional travel
+  remote_uk: 'Yes'
+  security_clearance: None
+  welsh_language: 'No'
+  highest_education_form: Vocational diploma
+  highest_education: Vocational diploma
+  previously_worked_here: 'No'
+question_aliases:
+  right_to_work_uk:
+  - right to work
+  - eligible to work
+  - authorised to work
+  - authorized to work
+  - work in the uk
+  require_sponsorship:
+  - sponsorship
+  - visa
+  - require a visa
+  notice_period:
+  - notice period
+  - when can you start
+  - availability
+  - start date
+  salary_expectation_permanent:
+  - salary expectation
+  - expected salary
+  - salary requirements
+  - desired salary
+  driving_licence:
+  - driving licence
+  - driving license
+  - full uk driving
+  security_clearance:
+  - security clearance
+  - sc clearance
+  - security check
+  welsh_language:
+  - welsh language
+  - speak welsh
+  location:
+  - where are you based
+  - current location
+  - home location
+  willing_to_travel:
+  - willing to travel
+  - travel requirements
+  previously_worked_here:
+  - previously worked
+  - worked for us before
+  - former employee
+fit_exclusions:
+- night shifts
+- people manager roles
+on_call: occasional
+parked_employers:
+- Paused Example Ltd
+do_not_contact:
+- Blocked Example Recruiter
+assessments: Alex handles assessments personally
+cv_library_blocked_cv: Outdated-Sample-CV.pdf

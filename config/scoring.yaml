@@ -1,0 +1,97 @@
+# Deterministic scoring weights and thresholds.
+# Proposals from the feedback learner update this file only when confirmed by Alex.
+
+base_score: 40
+
+thresholds:
+  strong_fit: 75
+  good_fit: 60
+  review: 45
+
+role_family_weights:
+  iam_governance: 24
+  access_admin: 20
+  business_systems_analyst: 14
+  app_support_2nd_line: 14
+  cyber_ai_governance: 16
+  project_support: 10
+  iam_engineer_bridge: 8
+  general_it: 4
+  other: -6
+
+location_weights:
+  remote_uk: 18
+  south_wales_hub: 16
+  bristol_hybrid: 11
+  south_wales_secondary: 6
+  distant_occasional_hybrid: 4
+  distant_hybrid_frequent: -18
+  distant_onsite: -26
+  unknown_uk: 2
+  non_uk: -50
+
+salary_weights:
+  priority_permanent_40k_plus: 12
+  target_permanent_30k_to_40k: 8
+  training_only_25k_to_30k: -2
+  low_permanent_under_25k: -14
+  above_band_65k_to_90k: -10
+  far_above_band_90k_plus: -22
+  target_contract_350_to_550: 10
+  outside_contract_band: -4
+  not_listed: 0
+
+source_board_weights:
+  greenhouse: 2
+  lever: 2
+  ashby: 2
+  smartrecruiters: 1
+  civil_service_jobs: 1
+  company_site: 2
+  linkedin: 0
+  reed: 0
+  totaljobs: 0
+  indeed: 0
+  adzuna: 0
+  agency: 0
+  other: 0
+
+keyword_weights:
+  sailpoint: 8
+  identityiq: 8
+  iam: 8
+  "identity and access": 8
+  "access governance": 8
+  rbac: 6
+  jml: 6
+  "joiner mover leaver": 6
+  "entra id": 6
+  "active directory": 5
+  osirium: 6
+  pam: 5
+  "privileged access": 5
+  servicenow: 4
+  powershell: 4
+  "access review": 6
+  "access certification": 6
+  "audit evidence": 5
+  "stakeholder workshops": 4
+  "application onboarding": 5
+  "2nd line": 4
+  "second line": 4
+  "application support": 4
+  "business analyst": 4
+  "systems analyst": 4
+  "sc clearance": 4
+  "security check": 4
+  "financial services": 3
+  sql: 3
+  "ai governance": 5
+  "cyber governance": 5
+
+red_flag_penalties:
+  soft: -12
+  hard: -40
+
+boosted_queries: []
+deprioritised_queries: []

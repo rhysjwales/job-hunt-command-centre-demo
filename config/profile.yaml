@@ -1,0 +1,106 @@
+# Fictional candidate profile. Alex Morgan and the career history are made up.
+
+candidate:
+  name: Alex Morgan
+  location: Riverdale, UK (fictional)
+  postcode_prefix: XX1
+  phone: 07700 900123
+  email: alex.morgan@example.com
+  website: https://alex-morgan.example
+  website_note: Fictional portfolio website.
+  linkedin: https://alex-morgan.example/profile
+  linkedin_display: alex-morgan.example/profile
+  github: https://alex-morgan.example/code
+  github_display: alex-morgan.example/code
+  right_to_work: Fictional candidate with the right to work in the UK
+  security_clearance: None
+  availability: Two weeks
+  reason_for_leaving: Looking for a new role
+  driving_licence: true
+  owns_car: false
+  transport_mode: Public transport
+  seniority: mid-level
+  welsh_language: false
+  highest_education_form: Vocational diploma
+targets:
+  permanent_min_gbp: 32000
+  permanent_priority_gbp: 42000
+  permanent_max_gbp: 60000
+  permanent_training_min_gbp: 28000
+  previous_salary_gbp: 38000
+  contract_benchmark_day_gbp: 400
+  contract_min_day_gbp: 320
+  contract_max_day_gbp: 500
+  preferred_titles:
+  - IAM Analyst
+  - Identity Governance Analyst
+  - Access Administration Analyst
+  - Cyber Security Governance Analyst
+  - Application Support Analyst
+  role_families:
+  - iam_governance
+  - access_admin
+  - business_systems_analyst
+  - app_support_2nd_line
+  - cyber_ai_governance
+location_preferences:
+  base: Riverdale, UK (fictional)
+  remote_uk: true
+  south_wales_hubs:
+  - riverdale
+  - cardiff
+  - south wales
+  - wales
+  south_wales_secondary:
+  - newport
+  - swansea
+  - cwmbran
+  - port talbot
+  - neath
+  bristol_hubs:
+  - bristol
+  - filton
+  - aztec west
+  - bath
+  occasional_travel_hubs:
+  - london
+  - manchester
+  - birmingham
+  - reading
+  - leeds
+  - edinburgh
+  - glasgow
+  max_distant_days_per_month: 2
+verified_skills:
+- name: SailPoint IdentityIQ
+  scope: Prepares access reviews and follows up with managers.
+- name: Microsoft Entra ID
+  scope: Manages users and security groups and supports multi-factor authentication.
+- name: Hybrid Active Directory
+  scope: Manages directory accounts and groups.
+- name: Windows Server
+  scope: Investigates sign-in problems.
+- name: Privileged Access Management
+  scope: Maintains owners for privileged and service accounts.
+- name: ServiceNow ITSM
+  scope: Fulfils access requests and resolves incidents.
+- name: PowerShell
+  scope: Automates routine account checks.
+- name: Data and Office
+  scope: Uses Excel and SQL for access reports.
+- name: Governance and Documentation
+  scope: Supports role-based access, lifecycle processes and access reviews.
+keyword_only_skills:
+- passwordless
+- FIDO2
+never_claim:
+- CISSP
+- configured SSO
+- SCIM
+- Okta
+- ISO 27001 implementation
+certifications:
+- ITIL v4 Foundation (fictional sample)
+education:
+- title: Diploma in Information Technology, Riverdale College (fictional)
+  dates: 2022 to 2024

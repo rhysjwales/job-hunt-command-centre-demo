@@ -1,0 +1,134 @@
+[
+  {
+    "title": "IAM Analyst",
+    "company": "Severn Valley Logistics (fictional)",
+    "location": "Remote, UK",
+    "work_mode": "remote",
+    "salary_min": 42000,
+    "salary_max": 48000,
+    "description": "Fictional vacancy for demonstration. Manage joiner, mover and leaver processes. Use SailPoint IdentityIQ, Microsoft Entra ID and Active Directory to run access reviews and support role-based access control (RBAC).",
+    "user_status": "shortlisted",
+    "url": "https://careers.example/jobs/1"
+  },
+  {
+    "title": "Access Administration Analyst",
+    "company": "Taff Vale Housing (fictional)",
+    "location": "Cardiff",
+    "work_mode": "hybrid",
+    "salary_min": 38000,
+    "salary_max": 43000,
+    "description": "Fictional vacancy for demonstration. Administer user accounts in Active Directory and Microsoft Entra ID. Complete access requests in ServiceNow and use PowerShell for routine checks.",
+    "user_status": "inbox",
+    "url": "https://careers.example/jobs/2"
+  },
+  {
+    "title": "Identity Governance Analyst",
+    "company": "North Quay Payments (fictional)",
+    "location": "Bristol",
+    "work_mode": "hybrid",
+    "salary_min": 45000,
+    "salary_max": 52000,
+    "description": "Fictional vacancy for demonstration. Support access governance, access certification and JML processes using SailPoint. Prepare audit evidence and run stakeholder workshops.",
+    "user_status": "shortlisted",
+    "url": "https://careers.example/jobs/3"
+  },
+  {
+    "title": "Application Support Analyst",
+    "company": "Cambrian Water Works (fictional)",
+    "location": "Cardiff",
+    "work_mode": "hybrid",
+    "salary_min": 34000,
+    "salary_max": 38000,
+    "description": "Fictional vacancy for demonstration. Investigate application support incidents, use SQL to check data and record work in ServiceNow.",
+    "user_status": "inbox",
+    "url": "https://careers.example/jobs/4"
+  },
+  {
+    "title": "Cyber Security Governance Analyst",
+    "company": "Brightwell Studios (fictional)",
+    "location": "Remote, UK",
+    "work_mode": "remote",
+    "salary_min": 43000,
+    "salary_max": 49000,
+    "description": "Fictional vacancy for demonstration. Review cyber governance controls, support access reviews and maintain audit evidence for AI governance.",
+    "user_status": "inbox",
+    "url": "https://careers.example/jobs/5"
+  },
+  {
+    "title": "Systems Analyst",
+    "company": "Meadowline Health (fictional)",
+    "location": "London",
+    "work_mode": "onsite",
+    "salary_min": 55000,
+    "salary_max": 68000,
+    "description": "Fictional vacancy for demonstration. Gather requirements for business systems and document processes. Five days a week in the London office.",
+    "user_status": "inbox",
+    "url": "https://careers.example/jobs/6"
+  },
+  {
+    "title": "Privileged Access Analyst",
+    "company": "Severn Valley Logistics (fictional)",
+    "location": "Remote, UK",
+    "work_mode": "remote",
+    "salary_min": 45000,
+    "salary_max": 50000,
+    "description": "Fictional vacancy for demonstration. Maintain privileged access (PAM), review service accounts and check that every administrator account has an owner.",
+    "user_status": "inbox",
+    "url": "https://careers.example/jobs/7"
+  },
+  {
+    "title": "IAM Analyst",
+    "company": "Taff Vale Housing (fictional)",
+    "location": "Remote, UK",
+    "work_mode": "remote",
+    "salary_min": 42000,
+    "salary_max": 48000,
+    "description": "Fictional vacancy for demonstration. IAM role managing identity and access management, SailPoint, RBAC and access reviews.",
+    "user_status": "applied",
+    "url": "https://careers.example/jobs/8"
+  },
+  {
+    "title": "IT Support Analyst",
+    "company": "North Quay Payments (fictional)",
+    "location": "Cardiff",
+    "work_mode": "hybrid",
+    "salary_min": 32000,
+    "salary_max": 36000,
+    "description": "Fictional vacancy for demonstration. Support staff accounts, Microsoft Entra ID and Windows Server.",
+    "user_status": "applied",
+    "url": "https://careers.example/jobs/9"
+  },
+  {
+    "title": "Business Analyst",
+    "company": "Brightwell Studios (fictional)",
+    "location": "Bristol",
+    "work_mode": "hybrid",
+    "salary_min": 39000,
+    "salary_max": 44000,
+    "description": "Fictional vacancy for demonstration. Work with teams to document business processes and run stakeholder workshops. Some knowledge of SQL is useful.",
+    "user_status": "applied",
+    "url": "https://careers.example/jobs/10"
+  },
+  {
+    "title": "Identity Governance Analyst",
+    "company": "Cambrian Water Works (fictional)",
+    "location": "Remote, UK",
+    "work_mode": "remote",
+    "salary_min": 46000,
+    "salary_max": 51000,
+    "description": "Fictional vacancy for demonstration. Support IAM governance and access certification with SailPoint IdentityIQ.",
+    "user_status": "applied",
+    "url": "https://careers.example/jobs/11"
+  },
+  {
+    "title": "Junior Systems Administrator",
+    "company": "Meadowline Health (fictional)",
+    "location": "Newport",
+    "work_mode": "onsite",
+    "salary_min": 29000,
+    "salary_max": 32000,
+    "description": "Fictional vacancy for demonstration. Maintain Windows Server systems and help users with Active Directory accounts.",
+    "user_status": "dismissed",
+    "url": "https://careers.example/jobs/12"
+  }
+]

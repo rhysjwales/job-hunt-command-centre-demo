@@ -1,0 +1,103 @@
+# Fictional employer boards, disabled by default. Add your own boards to collect live jobs.
+
+title_prefilter:
+  enabled: true
+  include_keywords:
+  - iam
+  - identity
+  - access
+  - security
+  - cyber
+  - infosec
+  - analyst
+  - support
+  - governance
+  - risk
+  - compliance
+  - audit
+  - assurance
+  - engineer
+  - 'it '
+  - ' it'
+  - service desk
+  - servicedesk
+  - systems
+  - application
+  - project
+  - operations
+  - privacy
+  - data
+  - cloud
+  - platform
+  - technology
+  - technical
+  - helpdesk
+  - incident
+  - consultant
+  - administrator
+  - administration
+  - entra
+  - azure
+  - sailpoint
+  - privileged
+  - grc
+  - 'ai '
+  - ' ai'
+  exclude_keywords:
+  - account executive
+  - sales executive
+  - business development representative
+  - bdr
+  - sdr
+  - recruiter
+  - talent acquisition
+  - payroll
+  - solicitor
+  - counsel
+  - chef
+  - driver
+  - warehouse
+  - nurse
+  - clinical
+  - 'intern '
+  - internship
+  - undergraduate placement
+  - apprentice
+boards:
+- provider: greenhouse
+  token: severn-valley-fictional
+  label: Severn Valley Logistics (fictional)
+  uk_only: true
+  enabled: false
+- provider: greenhouse
+  token: taff-vale-fictional
+  label: Taff Vale Housing (fictional)
+  uk_only: true
+  enabled: false
+- provider: lever
+  token: north-quay-fictional
+  label: North Quay Payments (fictional)
+  uk_only: true
+  enabled: false
+- provider: ashby
+  token: cambrian-water-fictional
+  label: Cambrian Water Works (fictional)
+  uk_only: true
+  enabled: false
+- provider: smartrecruiters
+  token: brightwell-fictional
+  label: Brightwell Studios (fictional)
+  uk_only: true
+  enabled: false
+- provider: greenhouse
+  token: meadowline-fictional
+  label: Meadowline Health (fictional)
+  uk_only: true
+  enabled: false
+search_queries:
+- query: IAM analyst
+  location: Cardiff
+- query: Identity Access Management
+  location: Remote
+- query: Access Governance Analyst
+  location: UK

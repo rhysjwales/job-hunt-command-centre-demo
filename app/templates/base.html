@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <title>{% block title %}Job hunt{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a class="brand" href="/">Job hunt</a>
+      <nav class="nav" id="main-nav" aria-label="Main navigation">
+        <a href="/" class="{% if active_nav == 'today' or active_nav == 'dashboard' %}active{% endif %}">Today</a>
+        <a href="/jobs" class="{% if active_nav == 'jobs' %}active{% endif %}">Best matches</a>
+        <a href="/applications" class="{% if active_nav == 'applications' %}active{% endif %}">Applications</a>
+        <a href="/needs" class="{% if active_nav == 'needs' %}active{% endif %}">Interviews</a>
+        <a href="/cv-issues" class="{% if active_nav == 'cv-issues' %}active{% endif %}">CV problems</a>
+        <a href="/more" class="{% if active_nav == 'more' %}active{% endif %}">More</a>
+      </nav>
+    </div>
+  </header>
+  <main class="container" id="main">
+    {% if flash_msg %}
+      <div class="alert-box {% if 'Use a date' in flash_msg or 'Add the deadline' in flash_msg or 'Use a time' in flash_msg or 'Could not save' in flash_msg or 'Could not prepare' in flash_msg or 'full link' in flash_msg %}alert-err{% else %}alert-ok{% endif %}">{{ flash_msg }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <nav class="phone-nav" aria-label="Phone navigation">
+    <a href="/" class="{% if active_nav == 'today' or active_nav == 'dashboard' %}active{% endif %}">
+      <span class="phone-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>
+      </span>
+      Today
+    </a>
+    <a href="/jobs" class="{% if active_nav == 'jobs' %}active{% endif %}">
+      <span class="phone-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm2 0h4V5h-4z"/></svg>
+      </span>
+      Best matches
+    </a>
+    <a href="/applications" class="{% if active_nav == 'applications' %}active{% endif %}">
+      <span class="phone-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm7 1.5V9h4.5"/></svg>
+      </span>
+      Applications
+    </a>
+    <a href="/needs" class="{% if active_nav == 'needs' %}active{% endif %}">
+      <span class="phone-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 1 7 7v3.2l1.4 2.8A1 1 0 0 1 19.5 18h-15a1 1 0 0 1-.9-1.5L5 13.2V10a7 7 0 0 1 7-7zm0 18a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 21z"/></svg>
+      </span>
+      Interviews
+    </a>
+    <a href="/more" class="{% if active_nav == 'more' %}active{% endif %}">
+      <span class="phone-nav-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/></svg>
+      </span>
+      More
+    </a>
+  </nav>
+  <script>
+  (function () {
+    if (!window.matchMedia('(min-width: 801px)').matches) return;
+    document.querySelectorAll('details.filter-more').forEach(function (el) { el.open = true; });
+  })();
+  </script>
+</body>
+</html>

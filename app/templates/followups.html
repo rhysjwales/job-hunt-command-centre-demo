@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name %}
+{% block title %}Follow-ups - Job hunt{% endblock %}
+{% block content %}
+<h1>Follow-ups</h1>
+<p class="lead">Older applications. Copy a draft if you want to write yourself. Nothing is sent automatically.</p>
+
+<div class="card">
+  <form method="get" action="/followups" class="filters-form">
+    <label class="inline-check" for="include_completed">
+      <input type="checkbox" id="include_completed" name="include_completed" value="true" {% if include_completed %}checked{% endif %}>
+      Show already followed up
+    </label>
+    <button type="submit" class="btn btn-primary">Update</button>
+  </form>
+</div>
+
+{% macro followup_table(items, archive=False) %}
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th class="col-date">Waiting</th>
+          <th class="hide-phone">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>
+            <a class="cell-main" href="/applications/{{ item.id }}">{{ item.role }}</a>
+            <div class="cell-sub hide-desktop">{{ employer_name(item.employer) }}</div>
+            {% if item.followed_up_at %}<div class="cell-sub">Followed up {{ item.followed_up_at[:10] | uk_date }}</div>{% endif %}
+            <div id="fu-phone-{{ item.id }}" class="text-actions hide-desktop">
+              <button type="button" onclick="copyDraft('draft-{{ item.id }}', this)">Copy draft</button>
+              {% if not item.followed_up_at %}
+              <button type="button"
+                      hx-post="/followups/{{ item.id }}/done"
+                      hx-target="#fu-phone-{{ item.id }}"
+                      hx-swap="innerHTML">Mark followed up</button>
+              {% endif %}
+              {% if archive %}
+              <form method="post" action="/followups/{{ item.id }}/archive" onsubmit="return confirm('Archive this stale follow-up? The application stays in your tracker.');">
+                <button type="submit">Archive</button>
+              </form>
+              {% endif %}
+            </div>
+            <details>
+              <summary class="muted">Draft</summary>
+              <pre id="draft-{{ item.id }}" class="pre-box">Subject: {{ item.draft.subject }}
+
+{{ item.draft.body }}</pre>
+            </details>
+          </td>
+          <td class="hide-phone">{{ employer_name(item.employer) }}</td>
+          <td class="num">{{ item.calendar_days_elapsed }} days</td>
+          <td class="hide-phone">
+            <div id="fu-{{ item.id }}" class="row-actions">
+              <button type="button" class="btn btn-sm btn-primary" onclick="copyDraft('draft-{{ item.id }}', this)">Copy draft</button>
+              {% if not item.followed_up_at %}
+              <button type="button" class="btn btn-sm btn-emerald"
+                      hx-post="/followups/{{ item.id }}/done"
+                      hx-target="#fu-{{ item.id }}"
+                      hx-swap="innerHTML">Mark followed up</button>
+              {% endif %}
+              {% if archive %}
+              <form method="post" action="/followups/{{ item.id }}/archive" onsubmit="return confirm('Archive this stale follow-up? The application stays in your tracker.');">
+                <button type="submit" class="btn btn-sm">Archive</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">None in this group.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endmacro %}
+
+<section>
+  <h2>Ready to follow up ({{ buckets.actionable | length }})</h2>
+  <p class="muted">Applied 7 to 21 days ago.</p>
+  {{ followup_table(buckets.actionable) }}
+</section>
+
+<section>
+  <h2>Still waiting ({{ buckets.waiting | length }})</h2>
+  <p class="muted">Applied 22 to 30 days ago. Still awaiting a reply.</p>
+  {{ followup_table(buckets.waiting) }}
+</section>
+
+<section>
+  <h2>No reply after 30 days ({{ buckets.ghosted | length }})</h2>
+  <p class="muted">Archive old ones to keep this list usable.</p>
+  {{ followup_table(buckets.ghosted, archive=True) }}
+</section>
+
+<script>
+function copyDraft(elId, btn) {
+  var el = document.getElementById(elId);
+  if (!el) return;
+  navigator.clipboard.writeText(el.innerText).then(function() {
+    var old = btn.innerText;
+    btn.innerText = "Copied";
+    setTimeout(function() { btn.innerText = old; }, 1500);
+  });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name %}
+{% block title %}Ready to apply - Job hunt{% endblock %}
+{% block content %}
+<h1>Ready to apply</h1>
+<p class="lead">Roles waiting to be applied for, with a matching CV. Blocked roles stay visible. {% if submission.allowed %}Automatic submission is switched on. That does not mean applications are being sent.{% else %}Applications are not sent automatically.{% endif %}</p>
+<div class="actions-row">
+  <form method="post" action="/queue/prepare">
+    <button type="submit" class="btn btn-primary">Prepare CVs</button>
+  </form>
+  <a class="btn" href="/">Back to Today</a>
+</div>
+<div class="card">
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th class="col-score hide-phone">Match</th>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th class="col-status">Status</th>
+          <th class="hide-phone">Next</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td class="num hide-phone"><strong>{{ item.fit_score }}</strong></td>
+          <td>
+            <a class="cell-main" href="/jobs/{{ item.job_id }}">{{ item.title }}</a>
+            <div class="cell-sub hide-desktop">{{ employer_name(item.company) }} · {{ item.location or 'UK' }} · Match {{ item.fit_score }}</div>
+            {% if item.pause_reason %}<div class="cell-sub">{{ item.pause_reason }}</div>{% endif %}
+            {% if item.next_action %}<div class="cell-sub hide-desktop">Next: {{ item.next_action }}</div>{% endif %}
+            <div class="text-actions hide-desktop">
+              <form method="post" action="/jobs/{{ item.job_id }}/contacted">
+                <button type="submit">I contacted them</button>
+              </form>
+            </div>
+          </td>
+          <td class="hide-phone">{{ employer_name(item.company) }}</td>
+          <td>{{ (item.stage or item.status) | plain_queue_stage }}</td>
+          <td class="hide-phone">
+            {{ item.next_action or "" }}
+            <form method="post" action="/jobs/{{ item.job_id }}/contacted" style="margin-top:6px;">
+              <button type="submit" class="btn btn-sm">I contacted them</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">Nothing is ready to apply yet. Best matches are added after a job search.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

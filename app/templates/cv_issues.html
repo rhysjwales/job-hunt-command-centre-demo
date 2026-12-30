@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name %}
+{% block title %}CV problems - Job hunt{% endblock %}
+{% block content %}
+<h1>CV problems</h1>
+<p class="lead">Jobs and applications that still need a tailored CV. Page loads only read the list. Prepare CV runs when you press the button.</p>
+<p>
+  <a href="/">Back to Today</a>
+  {% if issues.show_historical %}
+    · <a href="/cv-issues">Hide historical</a>
+  {% else %}
+    · <a href="/cv-issues?historical=1">Show historical</a>
+  {% endif %}
+</p>
+
+<div class="card">
+  <h2>Jobs marked CV needed or CV needs refresh</h2>
+  {% if issues.jobs_needed %}
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th>Reason</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in issues.jobs_needed %}
+        <tr>
+          <td><a class="cell-main" href="/jobs/{{ job.id }}">{{ job.title }}</a></td>
+          <td class="hide-phone">{{ employer_name(job.company) }}</td>
+          <td>{{ job.cv_needed_reason or 'CV needed' }}</td>
+          <td>
+            <form method="post" action="/cv-issues/jobs/{{ job.id }}/prepare">
+              <button type="submit" class="btn btn-sm btn-emerald">Prepare CV</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No jobs are marked CV needed.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Applications with no tailored CV recorded</h2>
+  {% if issues.applications_missing %}
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th>Reason</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for app in issues.applications_missing %}
+        <tr>
+          <td>
+            <a class="cell-main" href="/applications/{{ app.id }}">{{ app.role }}</a>
+            <div class="cell-sub">no tailored CV recorded</div>
+          </td>
+          <td class="hide-phone">{{ employer_name(app.employer) }}</td>
+          <td>{{ app.cv_issue_reason }}</td>
+          <td>
+            {% if app.linked_job_id %}
+            <form method="post" action="/cv-issues/applications/{{ app.id }}/prepare">
+              <button type="submit" class="btn btn-sm btn-emerald">Prepare CV</button>
+            </form>
+            {% else %}
+            <a class="btn btn-sm" href="/applications/{{ app.id }}">Create job page</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">Every listed application has a tailored CV recorded.</p>
+  {% endif %}
+</div>
+
+{% if issues.show_historical %}
+<div class="card">
+  <h2>Historical</h2>
+  <p class="muted">Older applied roles with no tailored CV recorded. These are hidden from the default list.</p>
+  {% if issues.historical_jobs or issues.historical_applications %}
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in issues.historical_jobs %}
+        <tr>
+          <td><a class="cell-main" href="/jobs/{{ job.id }}">{{ job.title }}</a></td>
+          <td class="hide-phone">{{ employer_name(job.company) }}</td>
+          <td>{{ job.cv_needed_reason or 'CV needed' }}</td>
+        </tr>
+        {% endfor %}
+        {% for app in issues.historical_applications %}
+        <tr>
+          <td><a class="cell-main" href="/applications/{{ app.id }}">{{ app.role }}</a></td>
+          <td class="hide-phone">{{ employer_name(app.employer) }}</td>
+          <td>{{ app.cv_issue_reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No historical CV gaps.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

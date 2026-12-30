@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name, outcome_badge %}
+{% block title %}Interviews and conversations - Job hunt{% endblock %}
+{% block content %}
+<h1>Interviews and conversations</h1>
+<p class="lead">Live interviews, recruiter conversations, and anything else that still needs a reply from you. This app does not reply to employers.</p>
+
+{% if interviews %}
+<div class="card">
+  <h2>Current interviews and conversations</h2>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead><tr><th>Role</th><th class="hide-phone">Employer</th><th class="col-status">Status</th></tr></thead>
+      <tbody>
+        {% for app in interviews %}
+        <tr>
+          <td>
+            <a class="cell-main" href="/applications/{{ app.id }}">{{ app.role }}</a>
+            <div class="cell-sub hide-desktop">{{ employer_name(app.employer) }}</div>
+          </td>
+          <td class="hide-phone">{{ employer_name(app.employer) }}</td>
+          <td>{{ outcome_badge(app.outcome_category) }}{% if app.action_flag %} <span class="badge badge-amber">{{ app.action_flag }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if questions %}
+<div class="card">
+  <h2>Screening questions</h2>
+  {% for q in questions %}
+    <form method="post" action="/needs/questions/{{ q.id }}" class="question-form">
+      <p><strong>{{ q.question_text }}</strong></p>
+      {% if q.job_id %}<p class="muted"><a href="/jobs/{{ q.job_id }}">{{ employer_name(q.job_company) }}{% if q.job_title %} · {{ q.job_title }}{% endif %}</a></p>
+      {% elif q.job_company %}<p class="muted">{{ employer_name(q.job_company) }}{% if q.job_title %} · {{ q.job_title }}{% endif %}</p>{% endif %}
+      <label class="sr-only" for="answer-{{ q.id }}">Answer</label>
+      <input type="text" id="answer-{{ q.id }}" name="answer_text" required>
+      <button type="submit" class="btn btn-primary">Save answer</button>
+    </form>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if paused %}
+<div class="card">
+  <h2>Paused applications</h2>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead><tr><th>Role</th><th class="hide-phone">Employer</th><th class="hide-phone">Why it is paused</th></tr></thead>
+      <tbody>
+        {% for item in paused %}
+        <tr>
+          <td>
+            <a class="cell-main" href="/jobs/{{ item.job_id }}">{{ item.title }}</a>
+            <div class="cell-sub hide-desktop">{{ employer_name(item.company) }}</div>
+            <div class="cell-sub hide-desktop">{{ item.pause_reason }}</div>
+          </td>
+          <td class="hide-phone">{{ employer_name(item.company) }}</td>
+          <td class="muted hide-phone">{{ item.pause_reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if proposals %}
+<div class="card">
+  <h2>Employer emails to review</h2>
+  <p class="muted">Read these yourself. The app will not reply.</p>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead><tr><th>Email</th><th class="hide-phone">From</th><th class="col-status hide-phone">Type</th></tr></thead>
+      <tbody>
+        {% for p in proposals %}
+        <tr>
+          <td>
+            {% if p.matched_application_id %}
+              <a class="cell-main" href="/applications/{{ p.matched_application_id }}">{{ p.subject }}</a>
+            {% else %}
+              <span class="cell-main">{{ p.subject }}</span>
+            {% endif %}
+            <div class="cell-sub hide-desktop">{{ p.sender }}{% if p.proposal_type %} · {{ p.proposal_type }}{% endif %}</div>
+            {% if p.snippet %}<div class="cell-sub">{{ p.snippet }}</div>{% endif %}
+            <div class="cell-sub"><a href="/email">Open email</a></div>
+          </td>
+          <td class="hide-phone">{{ p.sender }}</td>
+          <td class="hide-phone">{{ p.proposal_type }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% if not interviews and not questions and not paused and not proposals %}
+<div class="card">
+  <p class="muted">No interviews or conversations are waiting right now. Employer emails and calls stay with you.</p>
+</div>
+{% endif %}
+
+{% if followup_count %}
+<div class="card">
+  <h2>Older follow-ups</h2>
+  <p>{{ followup_count }} older application{{ '' if followup_count == 1 else 's' }} may be worth a follow-up. They stay on the Follow-ups page so they do not fill this list.</p>
+  <a class="btn" href="/followups">Open follow-ups</a>
+</div>
+{% endif %}
+{% endblock %}

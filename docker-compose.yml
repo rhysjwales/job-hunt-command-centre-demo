@@ -1,0 +1,18 @@
+services:
+  job-hunt-command-centre:
+    build: .
+    container_name: job-hunt-command-centre-demo
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8080
+      - CHROME_PATH=/usr/bin/chromium
+    command: ["sh", "-c", "python scripts/seed_demo.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8080 --timeout-keep-alive 120"]
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${HOST_PORT:-8080}:8080"
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config

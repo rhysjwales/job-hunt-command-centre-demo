@@ -1,0 +1,30 @@
+{% macro employer_name(value) -%}
+{{ value | plain_employer }}
+{%- endmacro %}
+
+{% macro outcome_badge(value) -%}
+<span class="badge {{ value | outcome_badge_class }}">{{ value | plain_outcome }}</span>
+{%- endmacro %}
+
+{% macro action_flag(label) -%}
+{% if label %}<span class="badge badge-amber">{{ label }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro rec_badge(job) -%}
+{% if job.recommendation == 'Strong fit' %}
+  <span class="badge badge-emerald">Strong fit</span>
+{% elif job.recommendation == 'Good fit' %}
+  <span class="badge badge-sky">Good fit</span>
+{% elif job.recommendation == 'Reject (red flag)' %}
+  <span class="badge badge-red">Not a fit</span>
+{% elif job.recommendation == 'Duplicate' %}
+  <span class="badge badge-slate">Duplicate</span>
+{% else %}
+  <span class="badge badge-amber">{{ job.recommendation | plain_recommendation }}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro job_warning(job) -%}
+{% set warning = job | plain_job_warning %}
+{% if warning %}<div class="cell-note">{{ warning }}</div>{% endif %}
+{%- endmacro %}

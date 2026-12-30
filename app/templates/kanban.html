@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name %}
+{% block title %}Board - Job hunt{% endblock %}
+{% block content %}
+<h1>Board</h1>
+<p class="lead">Move a role to another column.</p>
+<div id="kanban-status" class="alert-box alert-ok" style="display:none;" role="status"></div>
+<p class="muted">To clear weak leads, use Remove on a card, or open <a href="/jobs?show_all=true">All jobs found</a>. Applications cannot be removed here.</p>
+
+<form method="get" action="/kanban" class="filters-form">
+  <label class="sr-only" for="kanban-q">Search roles</label>
+  <input type="text" id="kanban-q" name="q" value="{{ q }}" placeholder="Search employer, role or location">
+  <label class="muted" for="min_fit">Minimum match</label>
+  <input type="number" id="min_fit" name="min_fit" value="{{ min_fit or '' }}" min="0" max="100" style="width:80px;">
+  <label class="inline-check" for="show_closed"><input type="checkbox" id="show_closed" name="show_closed" value="1" {% if not hide_closed %}checked{% endif %}> Show closed roles</label>
+  <button type="submit" class="btn">Filter</button>
+  <a class="btn" href="/kanban">Reset</a>
+  <span class="muted num">{{ board.total }} role{{ '' if board.total == 1 else 's' }}</span>
+</form>
+
+<form method="post" action="/kanban/move" class="kanban-shared-move" id="kanban-shared-move">
+  <input type="hidden" name="kind" id="kanban-move-kind" value="">
+  <input type="hidden" name="id" id="kanban-move-id" value="">
+  <p class="muted" id="kanban-move-label">Select a card, then choose a column.</p>
+  <label for="kanban-move-stage">Move selected card to</label>
+  <select name="to_stage" id="kanban-move-stage">
+    {% for s in stages %}<option value="{{ s[0] }}">{{ s[1] }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="btn btn-primary" id="kanban-move-btn" disabled>Move</button>
+</form>
+
+<div class="kanban">
+  {% for col in board.columns %}
+  <section class="kanban-col" data-stage="{{ col.key }}" aria-label="{{ col.label }}">
+    <h2><span>{{ col.label }}</span> <span class="badge badge-slate num">{{ col.count }}</span></h2>
+    {% for c in col.cards %}
+    <article class="kanban-card" draggable="true" data-kind="{{ c.kind }}" data-id="{{ c.id }}" data-stage="{{ c.stage }}" data-label="{{ c.company }}: {{ c.title }}" tabindex="0">
+      <div class="kc-company">{{ employer_name(c.company) }}</div>
+      <div class="kc-title">{{ c.title }}</div>
+      <div class="kc-meta">
+        {% if c.location %}{{ c.location }}{% endif %}{% if c.salary %}{% if c.location %} | {% endif %}{{ c.salary }}{% endif %}
+      </div>
+      <div class="kc-meta">
+        {% if c.action_flag %}<span class="badge badge-amber">{{ c.action_flag }}</span>{% endif %}
+        {% if c.fit_score %}<span class="badge {% if c.fit_score >= 70 %}badge-emerald{% elif c.fit_score >= 50 %}badge-sky{% else %}badge-slate{% endif %} num">Match {{ c.fit_score }}</span>{% endif %}
+        {% if c.days is not none %}<span class="num">{{ c.days }} day(s) since {{ c.days_label }}</span>{% endif %}
+        {% if c.detail_url %} | <a href="{{ c.detail_url }}" {% if c.external %}target="_blank" rel="noopener noreferrer"{% endif %}>Details</a>{% endif %}
+      </div>
+      {% if c.cv_filename %}<div class="kc-meta">CV: {{ c.cv_filename }}</div>{% endif %}
+      {% if c.legacy_generic_cv %}<div class="kc-meta muted">legacy generic CV (sent before tailored-CV rule)</div>
+      {% elif c.no_tailored_cv %}<div class="kc-meta"><span class="badge badge-amber">no tailored CV recorded</span>{% if c.cv_issue_reason %} {{ c.cv_issue_reason }}{% endif %}</div>{% endif %}
+      {% if c.kind == 'application' %}
+      <form method="post" action="/applications/{{ c.id }}/details" class="action-form" style="margin-top:6px;">
+        <input type="hidden" name="return_to" value="/kanban">
+        <label class="sr-only" for="notes-{{ c.id }}">Notes</label>
+        <textarea id="notes-{{ c.id }}" name="notes" rows="2" placeholder="Notes">{{ c.notes | plain_notes }}</textarea>
+        <label class="sr-only" for="cv-{{ c.id }}">CV filename</label>
+        <input type="text" id="cv-{{ c.id }}" name="cv_filename" value="{{ c.cv_filename or '' }}" placeholder="CV filename">
+        <button type="submit" class="btn btn-sm">Save notes and CV</button>
+      </form>
+      {% endif %}
+      <button type="button" class="btn btn-sm kanban-select">Select</button>
+      {% if c.kind == 'job' and c.stage in ('shortlist', 'not_applying') %}
+      <form method="post" action="/jobs/{{ c.id }}/delete" class="kanban-remove-form" style="margin-top:4px;"
+            onsubmit="return confirm('Remove this job lead from the board? Your applications and Google Sheets are not changed.');">
+        <input type="hidden" name="return_to" value="/kanban">
+        <button type="submit" class="btn btn-sm btn-red">Remove</button>
+      </form>
+      {% endif %}
+    </article>
+    {% else %}
+    <p class="muted">No cards.</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+
+<script>
+(function () {
+  var dragged = null;
+  var selected = null;
+  var statusBox = document.getElementById('kanban-status');
+  var kindInput = document.getElementById('kanban-move-kind');
+  var idInput = document.getElementById('kanban-move-id');
+  var stageSelect = document.getElementById('kanban-move-stage');
+  var moveBtn = document.getElementById('kanban-move-btn');
+  var moveLabel = document.getElementById('kanban-move-label');
+  function show(msg, ok) {
+    statusBox.style.display = 'block';
+    statusBox.className = 'alert-box ' + (ok ? 'alert-ok' : 'alert-err');
+    statusBox.textContent = msg;
+  }
+  function selectCard(card) {
+    if (selected) selected.classList.remove('is-selected');
+    selected = card;
+    card.classList.add('is-selected');
+    kindInput.value = card.dataset.kind;
+    idInput.value = card.dataset.id;
+    stageSelect.value = card.dataset.stage;
+    moveBtn.disabled = false;
+    moveLabel.textContent = 'Selected: ' + (card.dataset.label || 'card');
+  }
+  function move(kind, id, toStage) {
+    return fetch('/api/kanban/move', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({kind: kind, id: parseInt(id, 10), to_stage: toStage})
+    }).then(function (r) { return r.json().then(function (j) { return {ok: r.ok, body: j}; }); });
+  }
+  document.querySelectorAll('.kanban-card').forEach(function (card) {
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('a, button, form')) return;
+      selectCard(card);
+    });
+    card.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectCard(card); }
+    });
+    var selectBtn = card.querySelector('.kanban-select');
+    if (selectBtn) selectBtn.addEventListener('click', function () { selectCard(card); });
+    card.addEventListener('dragstart', function (e) {
+      dragged = card;
+      card.classList.add('dragging');
+      if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', card.dataset.id); }
+    });
+    card.addEventListener('dragend', function () { card.classList.remove('dragging'); dragged = null; });
+  });
+  document.querySelectorAll('.kanban-col').forEach(function (col) {
+    col.addEventListener('dragover', function (e) { e.preventDefault(); col.classList.add('drag-over'); });
+    col.addEventListener('dragleave', function () { col.classList.remove('drag-over'); });
+    col.addEventListener('drop', function (e) {
+      e.preventDefault();
+      col.classList.remove('drag-over');
+      if (!dragged) { return; }
+      var target = col.dataset.stage;
+      if (dragged.dataset.stage === target) { return; }
+      move(dragged.dataset.kind, dragged.dataset.id, target).then(function (res) {
+        if (res.ok && res.body.ok) { show(res.body.message, true); setTimeout(function () { window.location.reload(); }, 900); }
+        else { show(res.body.detail || res.body.message || 'Move failed.', false); }
+      }).catch(function () { show('Move failed. Check the connection and try again.', false); });
+    });
+  });
+})();
+</script>
+{% endblock %}

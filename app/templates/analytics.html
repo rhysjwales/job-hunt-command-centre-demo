@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+{% block title %}Analytics - Job hunt{% endblock %}
+{% block content %}
+<h1>Analytics</h1>
+
+{% if insights %}
+<div class="card at-a-glance">
+  <h2>Overview</h2>
+  <ul>
+    {% for line in insights.summary_lines %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  <p><strong>Main hold-up:</strong> {{ insights.bottleneck }}<br><strong>Next action:</strong> {{ insights.next_action }}</p>
+  <p><a class="btn btn-sm" href="/reports/weekly">Weekly report</a> <a class="btn btn-sm" href="/kanban">Board</a> <a class="btn btn-sm" href="/followups">Follow-ups</a></p>
+</div>
+
+<div class="grid-cards">
+  <div class="stat-card"><div class="stat-value">{{ insights.response_rate }}%</div><div class="stat-label">Recorded replies</div></div>
+  <div class="stat-card stat-emerald"><div class="stat-value">{{ insights.interview_conversion }}%</div><div class="stat-label">Reached interview</div></div>
+  <div class="stat-card stat-sky"><div class="stat-value">{{ insights.this_week }}</div><div class="stat-label">Submitted this week so far</div></div>
+  <div class="stat-card stat-amber"><div class="stat-value">{{ insights.avg_waiting_days }}</div><div class="stat-label">Average days waiting</div></div>
+</div>
+
+<div class="chart-grid">
+  <div class="card">
+    <h2>Applications by stage</h2>
+    <p class="muted">How roles move from shortlist through to offer, with rejections alongside.</p>
+    {% for f in insights.funnel %}
+    <div class="hbar">
+      <span class="lbl">{{ f.label }}</span>
+      <div class="track"><div class="fill" style="width:{{ f.width_pct }}%; background:{{ f.colour }};"></div></div>
+      <span>{{ f.value }}</span>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>This week</h2>
+    <div class="legend"><span style="--swatch:#38bdf8;">Applications submitted</span><span style="--swatch:#10b981;">Responses received</span></div>
+    <div class="chart-scroll">
+      <svg viewBox="0 0 {{ insights.weekly_width }} 215" width="{{ insights.weekly_width }}" height="215" role="img" aria-label="Applications submitted and responses per week">
+        <line x1="36" y1="180" x2="{{ insights.weekly_width - 5 }}" y2="180" stroke="#334155" />
+        <text x="4" y="26" fill="#94a3b8" font-size="10">{{ insights.weekly_max }}</text>
+        <text x="4" y="182" fill="#94a3b8" font-size="10">0</text>
+        {% for w in insights.weekly %}
+        <rect x="{{ w.x }}" y="{{ w.y_sub }}" width="20" height="{{ w.h_sub }}" fill="#38bdf8"><title>Week of {{ w.label }}: {{ w.submitted }} submitted</title></rect>
+        <rect x="{{ w.x + 22 }}" y="{{ w.y_resp }}" width="20" height="{{ w.h_resp }}" fill="#10b981"><title>Week of {{ w.label }}: {{ w.responses }} responses</title></rect>
+        <text x="{{ w.x }}" y="{{ w.y_sub - 3 }}" fill="#e2e8f0" font-size="10">{{ w.submitted }}</text>
+        <text x="{{ w.x }}" y="196" fill="#94a3b8" font-size="10">{{ w.label }}</text>
+        {% endfor %}
+      </svg>
+    </div>
+    <p class="muted">Responses are counted by outcome date, so weeks without recorded outcome dates show fewer responses.</p>
+  </div>
+
+  <div class="card">
+    <h2>Replies by job board</h2>
+    <div class="legend"><span style="--swatch:#38bdf8;">Applications</span><span style="--swatch:#10b981;">Got a response</span></div>
+    {% for s in insights.sources %}
+    <div class="hbar">
+      <span class="lbl" title="{{ s.label }}">{{ s.label }}</span>
+      <div class="track"><div class="fill" style="width:{{ s.width_pct }}%;"></div><div class="fill overlay" style="width:{{ s.resp_width_pct }}%;"></div></div>
+      <span>{{ s.response_rate }}% of {{ s.applications }}</span>
+    </div>
+    {% else %}<p class="muted">No data yet.</p>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>Pay ranges</h2>
+    {% for b in insights.salary_bands %}
+    <div class="hbar">
+      <span class="lbl">{{ b.label }}</span>
+      <div class="track"><div class="fill" style="width:{{ b.width_pct }}%; background:#6366f1;"></div></div>
+      <span>{{ b.applications }} ({{ b.progressed }} fwd)</span>
+    </div>
+    {% else %}<p class="muted">No data yet.</p>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>How long applications have waited</h2>
+    {% for a in insights.ageing %}
+    <div class="hbar">
+      <span class="lbl">{{ a.label }}</span>
+      <div class="track"><div class="fill {% if a.stale %}stale{% endif %}" style="width:{{ a.width_pct }}%;"></div></div>
+      <span>{{ a.value }}</span>
+    </div>
+    {% endfor %}
+    <p class="muted">Amber bars have waited more than 14 days.</p>
+  </div>
+
+  <div class="card">
+    <h2>Waiting more than 14 days</h2>
+    <div class="table-wrap">
+      <table class="data-table app-list">
+        <thead><tr><th>Role</th><th class="hide-phone">Employer</th><th>Days</th><th class="hide-phone">Followed up</th></tr></thead>
+        <tbody>
+          {% for s in insights.stale[:15] %}
+          <tr class="stale-row"><td><span class="cell-main">{{ s.role }}</span><div class="cell-sub hide-desktop">{{ s.employer | plain_employer }}</div></td><td class="hide-phone">{{ s.employer | plain_employer }}</td><td>{{ s.days }}</td><td class="hide-phone">{{ 'Yes' if s.followed_up else 'No' }}</td></tr>
+          {% else %}<tr><td colspan="4" class="muted">No applications have waited more than 14 days.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+
+{% macro pct(v) %}{{ (v ~ '%') if v is not none else 'n/a' }}{% endmacro %}
+{% macro days_val(v) %}{{ (v ~ ' days') if v is not none else 'n/a' }}{% endmacro %}
+
+{% if funnel is defined and funnel %}
+<section id="funnel-analytics" class="funnel-analytics">
+<h2 class="section-title">How applications are going</h2>
+<p class="muted">Where applications move on or wait, from Applied through Response / Screen and Interview to Offer. Figures as of {{ funnel.filters.as_of }}, based on {{ funnel.total_applications }} application{{ 's' if funnel.total_applications != 1 }}.</p>
+
+<form method="get" action="/analytics" class="filters-form funnel-filters" aria-label="Application filters">
+  <label for="funnel-days">Date range
+    <select id="funnel-days" name="days">
+      {% for o in funnel.options.days %}<option value="{{ o.key }}" {% if funnel.filters.days == o.key %}selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label for="funnel-source">Source
+    <select id="funnel-source" name="source">
+      <option value="">All sources</option>
+      {% for o in funnel.options.sources %}<option value="{{ o.key }}" {% if funnel.filters.source == o.key %}selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label for="funnel-category">Role category
+    <select id="funnel-category" name="category">
+      <option value="">All categories</option>
+      {% for o in funnel.options.categories %}<option value="{{ o.key }}" {% if funnel.filters.category == o.key %}selected{% endif %}>{{ o.label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label for="funnel-stall-days">Stall after
+    <select id="funnel-stall-days" name="stall_days">
+      {% for n in funnel.options.stall_days %}<option value="{{ n }}" {% if funnel.filters.stall_days == n %}selected{% endif %}>{{ n }} days</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="btn btn-sm btn-emerald">Apply filters</button>
+  <a class="btn btn-sm" href="/analytics#funnel-analytics">Reset</a>
+</form>
+
+<div class="grid-cards">
+  <div class="stat-card"><div class="stat-value">{{ funnel.total_applications }}</div><div class="stat-label">Applied</div></div>
+  <div class="stat-card stat-sky"><div class="stat-value">{{ insights.response_rate }}%</div><div class="stat-label">Recorded replies</div></div>
+  <div class="stat-card stat-emerald"><div class="stat-value">{{ pct(funnel.rates.interview_rate) }}</div><div class="stat-label">Reached interview</div></div>
+  <div class="stat-card stat-amber"><div class="stat-value">{{ funnel.stalled | length }}</div><div class="stat-label">Stalled, needs follow-up</div></div>
+</div>
+
+<div class="chart-grid">
+  <div class="card funnel-card">
+    <h2>Applications by stage</h2>
+    {% if funnel.total_applications %}
+    <div class="funnel-bars">
+      {% for f in funnel.funnel %}
+      <div class="funnel-row">
+        <div class="funnel-meta">
+          <strong>{{ f.label }}</strong>
+          <span>{{ f.count }} &middot; {{ pct(f.cumulative_pct) }} of applied{% if f.step_pct is not none %} &middot; {{ pct(f.step_pct) }} from previous{% endif %}</span>
+        </div>
+        <div class="funnel-track">
+          <div class="funnel-fill" style="width:{{ ([f.width_pct, 2] | max) if f.count else 0 }}%; background:{{ f.colour }};">{% if f.width_pct >= 8 %}{{ f.count }}{% endif %}</div>
+        </div>
+        {% if f.step_pct is not none %}
+        <div class="funnel-step {% if funnel.bottleneck and funnel.bottleneck.to == f.key %}is-bottleneck{% endif %}">
+          {{ pct(f.step_pct) }} moved on{% if f.drop is not none %}, {{ f.drop }} did not progress{% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="funnel-side">
+      {% for s in funnel.side %}
+      <div class="funnel-side-item" style="border-left-color:{{ s.colour }};">
+        <span class="stat-value-sm">{{ s.count }}</span> <strong>{{ s.label }}</strong> <span class="muted">({{ pct(s.pct) }} of applied)</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="muted">The top figure counts applications whose recorded outcome is a reply, interview, offer or rejection. Response / Screen also counts applications whose notes mention a recruiter reply or screen, even if the outcome is still waiting. That is why the two percentages can differ.</p>
+    {% if funnel.bottleneck %}
+    <div class="bottleneck-callout" role="note">
+      <strong>Biggest hold-up:</strong> {{ funnel.bottleneck.text }}
+      {% if funnel.weakest_step and funnel.weakest_step.to != funnel.bottleneck.to %}
+      <br><span class="muted">Fewest moved on: {{ funnel.weakest_step.from_label }} to {{ funnel.weakest_step.to_label }} at {{ pct(funnel.weakest_step.step_pct) }}.</span>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="muted">No applications match these filters yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Time to a reply</h2>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>From one stage to the next</th><th>Median</th><th>Average</th><th class="hide-phone">Dated</th></tr></thead>
+        <tbody>
+          {% for v in funnel.velocity %}
+          <tr>
+            <td><strong>{{ v.label }}</strong></td>
+            <td>{{ days_val(v.median) }}</td>
+            <td>{{ days_val(v.average) }}</td>
+            <td class="hide-phone muted">{% if v.n %}{{ v.n }} of {{ v.eligible }}{% else %}No dated records{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">Only applications with a recorded date for both ends of a transition are counted. Missing dates are left out rather than estimated, and show as n/a.</p>
+  </div>
+</div>
+
+{% macro breakdown(title, rows, first_col) %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ first_col }}</th>
+          <th>Applications</th>
+          <th>Response rate</th>
+          <th class="hide-phone">Interview rate</th>
+          <th class="hide-phone">Offer rate</th>
+          <th class="hide-phone">Median reply</th>
+          <th class="hide-phone">Average reply</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>
+            <strong>{{ r.label }}</strong>
+            <div class="bar-track"><div class="bar-fill-sky" style="width:{{ r.width_pct }}%;"></div></div>
+          </td>
+          <td>{{ r.applications }}</td>
+          <td>{{ pct(r.response_rate) }} <span class="muted">({{ r.responses }})</span></td>
+          <td class="hide-phone">{{ pct(r.interview_rate) }} <span class="muted">({{ r.interviews }})</span></td>
+          <td class="hide-phone">{{ pct(r.offer_rate) }} <span class="muted">({{ r.offers }})</span></td>
+          <td class="hide-phone">{{ days_val(r.median_time_to_reply) }}</td>
+          <td class="hide-phone">{{ days_val(r.avg_time_to_reply) }}{% if r.time_to_reply_n %} <span class="muted">({{ r.time_to_reply_n }})</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No applications match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endmacro %}
+
+{{ breakdown("By source", funnel.by_source, "Source") }}
+{{ breakdown("By role type", funnel.by_category, "Role category") }}
+
+<div class="card">
+  <h2>Waiting too long (Applied or Screen, over {{ funnel.filters.stall_days }} days without an update)</h2>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr><th>Role</th><th class="hide-phone">Employer</th><th class="hide-phone">Stage</th><th class="hide-phone">Source</th><th class="hide-phone">Applied</th><th>Days idle</th><th class="hide-phone">Followed up</th><th class="hide-phone"></th></tr>
+      </thead>
+      <tbody>
+        {% for s in funnel.stalled %}
+        <tr class="stale-row">
+          <td>
+            <span class="cell-main">{{ s.role }}</span>
+            <div class="cell-sub hide-desktop">{{ s.employer | plain_employer }} · {{ s.stage }}</div>
+          </td>
+          <td class="hide-phone"><strong>{{ s.employer | plain_employer }}</strong></td>
+          <td class="hide-phone"><span class="badge {% if s.stage == 'Screen' %}badge-sky{% else %}badge-slate{% endif %}">{{ s.stage }}</span>{% if s.no_response_marked %} <span class="badge badge-amber">No response</span>{% endif %}</td>
+          <td class="hide-phone">{{ s.source }}</td>
+          <td class="hide-phone">{{ s.date_applied or 'n/a' }}</td>
+          <td>{{ s.days_idle if s.days_idle is not none else 'n/a' }}</td>
+          <td class="hide-phone">{{ 'Yes' if s.followed_up else 'No' }}</td>
+          <td class="hide-phone"><a class="btn btn-sm" href="/followups">Follow-ups</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="muted">Nothing stalled past {{ funnel.filters.stall_days }} days.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</section>
+{% endif %}
+
+<h2>Detailed breakdown</h2>
+<div class="grid-cards">
+  <div class="stat-card stat-sky">
+    <div class="stat-value">{{ report.total_applications }}</div>
+    <div class="stat-label">Total applications</div>
+  </div>
+  <div class="stat-card stat-emerald">
+    <div class="stat-value">{{ report.overall_interview_rate }}%</div>
+    <div class="stat-label">Progressing / interview rate</div>
+  </div>
+  <div class="stat-card stat-red">
+    <div class="stat-value">{{ report.overall_rejection_rate }}%</div>
+    <div class="stat-label">Rejection rate</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value">{{ insights.response_rate }}%</div>
+    <div class="stat-label">Response rate</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="actions-row" style="justify-content:space-between; align-items:center;">
+    <h2 style="margin:0;">Suggested scoring changes</h2>
+    {% if report.proposals %}
+    <form method="post" action="/analytics/proposals/apply-all" style="display:inline;"
+          onsubmit="return confirm('Apply all {{ report.proposals | length }} pending suggestion{{ 's' if report.proposals | length != 1 }}? They will be applied to your scoring weights and dismissed from this list.');">
+      <button type="submit" class="btn btn-emerald">Apply All ({{ report.proposals | length }})</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="muted">Suggestions appear only when a group has at least 15 applications. Each reason is written in plain English. Nothing is applied until you click Apply. Applied and dismissed suggestions leave this list straight away and stay dismissed after a reload.</p>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="hide-phone">Category</th>
+          <th>Target</th>
+          <th>Change</th>
+          <th class="hide-phone">Sample</th>
+          <th class="hide-phone">Interview / Rej %</th>
+          <th class="hide-phone">Reason</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in report.proposals %}
+        <tr>
+          <td class="hide-phone">{{ p.category }}</td>
+          <td><strong>{{ p.target }}</strong></td>
+          <td>{{ p.current_value }} &rarr; <strong>{{ p.proposed_value }}</strong></td>
+          <td class="hide-phone num">{{ p.sample_size }}</td>
+          <td class="hide-phone num">{{ p.interview_rate }}% / {{ p.rejection_rate }}%</td>
+          <td class="hide-phone muted">{{ p.reason }}</td>
+          <td style="white-space:nowrap;">
+            <form method="post" action="/analytics/proposals/apply" style="display:inline;">
+              <input type="hidden" name="proposal_key" value="{{ p.proposal_key }}">
+              <button type="submit" class="btn btn-sm btn-emerald">Apply</button>
+            </form>
+            <form method="post" action="/analytics/proposals/dismiss" style="display:inline;">
+              <input type="hidden" name="proposal_key" value="{{ p.proposal_key }}">
+              <button type="submit" class="btn btn-sm">Dismiss</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="muted">No scoring suggestions waiting.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% macro stats_table(title, rows) %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Group</th>
+          <th>Apps</th>
+          <th class="hide-phone">Progressing</th>
+          <th class="hide-phone">Rejected</th>
+          <th>Awaiting</th>
+          <th class="hide-phone">Interview rate</th>
+          <th class="hide-phone">Rejection rate</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><strong>{{ r.bucket.replace('_', ' ') }}</strong></td>
+          <td>{{ r.applications }}</td>
+          <td class="hide-phone">{{ r.interviews }}</td>
+          <td class="hide-phone">{{ r.rejected }}</td>
+          <td>{{ r.awaiting }}</td>
+          <td class="hide-phone">
+            <div class="bar-track hide-phone"><div class="bar-fill-emerald" style="width:{{ [r.interview_rate, 100] | min }}%;"></div></div>
+            {{ r.interview_rate }}%
+          </td>
+          <td class="hide-phone">
+            <div class="bar-track"><div class="bar-fill-red" style="width:{{ [r.rejection_rate, 100] | min }}%;"></div></div>
+            {{ r.rejection_rate }}%
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No data yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endmacro %}
+
+{{ stats_table("By role type", report.by_role_family) }}
+{{ stats_table("By job board", report.by_source_board) }}
+{{ stats_table("By pay range", report.by_salary_band) }}
+{{ stats_table("By work pattern", report.by_work_mode) }}
+{{ stats_table("By keyword group", report.by_keyword_cluster) }}
+
+<div class="card">
+  <h2>Scoring changes</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="hide-phone">When</th>
+          <th>Action</th>
+          <th>Proposal</th>
+          <th class="hide-phone">Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in report.audit_log %}
+        <tr>
+          <td class="hide-phone">{{ item.created_at | uk_time }}</td>
+          <td><span class="badge {% if item.action == 'apply' %}badge-emerald{% else %}badge-slate{% endif %}">{{ item.action }}</span></td>
+          <td>{{ item.proposal_summary }}</td>
+          <td class="hide-phone muted">{{ item.reason }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">No weight updates recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

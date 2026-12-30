@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name, rec_badge %}
+{% block title %}{{ job.title }} - Job hunt{% endblock %}
+{% block content %}
+<div class="actions-row">
+  <a href="/jobs" class="btn">Back to best matches</a>
+  <a href="{{ job.resolved_url or job.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open job advert</a>
+  <form method="post" action="/jobs/{{ job.id }}/ai-score" style="display:inline;">
+    <button type="submit" class="btn">AI score</button>
+  </form>
+  <form method="post" action="/jobs/{{ job.id }}/tailored-pack" style="display:inline-flex; align-items:center; gap:8px;">
+    <button type="submit" class="btn btn-emerald">Prepare CV</button>
+    <label class="muted" for="include_draft_watermark" style="font-size:12px; display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+      <input type="checkbox" id="include_draft_watermark" name="include_draft_watermark" value="true">
+      Draft watermark on CV
+    </label>
+  </form>
+  <form method="post" action="/jobs/{{ job.id }}/status" style="display:inline;">
+    <input type="hidden" name="user_status" value="shortlisted">
+    <button type="submit" class="btn">Shortlist</button>
+  </form>
+  <form method="post" action="/jobs/{{ job.id }}/status" style="display:inline;">
+    <input type="hidden" name="user_status" value="dismissed">
+    <button type="submit" class="btn">Dismiss</button>
+  </form>
+  <form method="post" action="/jobs/{{ job.id }}/contacted" style="display:inline;">
+    <button type="submit" class="btn">I contacted them</button>
+  </form>
+</div>
+
+<div class="card">
+  <h1>{{ job.title }}</h1>
+  <p class="cell-main">{{ employer_name(job.company) }}</p>
+  <p class="muted">
+    {{ job.location or 'UK' }} · {{ job.work_mode | plain_work_mode }} · {{ job | salary_fmt }}
+    · {% if job.source.startswith('greenhouse:') or job.source.startswith('lever:') or job.source.startswith('ashby:') or job.source.startswith('smartrecruiters:') or job.source.startswith('ats:') %}Company board{% elif ':' in job.source %}{{ job.source.split(':', 1)[1] | plain_source_board }}{% else %}{{ job.source | plain_source_board }}{% endif %}
+    · Posted {{ (job.posted_date | uk_date) if job.posted_date else 'date not recorded' }}
+  </p>
+  <div class="pill-list" style="margin-top:8px;">
+    <span class="badge badge-sky">Match {{ job.fit_score }}</span>
+    {{ rec_badge(job) }}
+    <span class="badge badge-slate">{{ job.role_family | plain_role_family }}</span>
+    <span class="badge badge-slate">{{ job.liveness_status | plain_liveness }}</span>
+    <span class="badge badge-slate">{{ job.user_status | plain_user_status }}</span>
+    {% if job.scoring_method == 'gemini' %}
+      <span class="badge badge-sky">AI score</span>
+    {% else %}
+      <span class="badge badge-slate">Rules score</span>
+    {% endif %}
+  </div>
+  {% if job.dedupe_status != 'new' and not job.dedupe_override %}
+    <div class="alert-box alert-warn" style="margin-top:12px;">
+      <strong>Possible duplicate ({{ job.dedupe_similarity }}%):</strong> {{ job.dedupe_match_label }}
+      <form method="post" action="/jobs/{{ job.id }}/override-duplicate" style="display:inline; margin-left:8px;">
+        <button type="submit" class="btn btn-sm">Not a duplicate</button>
+      </form>
+    </div>
+  {% endif %}
+</div>
+
+{% if job.cv_status == 'needed' and not flash_msg %}
+<div class="alert-box alert-err">{{ job.cv_needed_reason or 'Prepare a tailored CV for this role.' }}</div>
+{% elif job.cv_needs_refresh %}
+<div class="alert-box alert-warn">CV needs refresh</div>
+{% elif job.last_cv_error %}
+<div class="alert-box alert-warn">{{ job.last_cv_error }}</div>
+{% endif %}
+
+<div class="card">
+  <h2>Upload a tailored CV</h2>
+  <p class="muted">Use this if you already have the CV for this role. PDF or DOCX, up to 5 MB. The generic base CV is refused.</p>
+  {% if stored_cv and stored_cv.ok %}
+    <p>
+      Current CV:
+      <a href="/jobs/{{ job.id }}/cv">{{ stored_cv.filename }}</a>
+      {% if stored_cv.page_count %} · {{ stored_cv.page_count }} page(s){% endif %}
+      {% if stored_cv.uploaded_at %} · saved {{ stored_cv.uploaded_at | uk_date }}{% endif %}
+    </p>
+  {% elif job.tailored_cv_filename %}
+    <p>Current CV: {{ job.tailored_cv_filename }}</p>
+  {% endif %}
+  <form method="post" action="/jobs/{{ job.id }}/upload-cv" enctype="multipart/form-data" class="action-form">
+    <label for="job-cv-file">CV file</label>
+    <input type="file" id="job-cv-file" name="cv_file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+    <button type="submit" class="btn">Upload CV</button>
+  </form>
+</div>
+
+{% if generated_pack %}
+<div class="card">
+  <h2>CV ready ({{ generated_pack.draft_label }})</h2>
+  <p class="muted">{{ generated_pack.pdf_message }}{% if generated_pack.gemini_model %} Model: {{ generated_pack.gemini_model }}.{% endif %}</p>
+  <div class="actions-row">
+    <a class="btn btn-primary" href="/exports/file/{{ generated_pack.export_id }}/html">Download CV page</a>
+    {% if generated_pack.pdf_ok %}
+      <a class="btn btn-emerald" href="/exports/file/{{ generated_pack.export_id }}/pdf">Download CV PDF</a>
+    {% endif %}
+    <a class="btn" href="/exports/file/{{ generated_pack.export_id }}/suitability">Suitability draft</a>
+    <a class="btn" href="/exports/file/{{ generated_pack.export_id }}/prep">Interview prep</a>
+    <a class="btn" href="/exports/file/{{ generated_pack.export_id }}/gap">Keyword check</a>
+  </div>
+  {% if generated_pack.accuracy_check.passed %}
+    <div class="alert-box alert-ok">The CV check passed.</div>
+  {% else %}
+    <div class="alert-box alert-err">
+      <strong>Please check this CV:</strong>
+      <ul>
+        {% for warn in generated_pack.accuracy_check.flagged_phrases %}
+          <li>{{ warn }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  <div class="grid-two">
+    <div>
+      <h3>Keyword check</h3>
+      <p><strong>Present in CV:</strong> {{ generated_pack.ats_keyword_gap.present_in_cv | join(', ') or 'None' }}</p>
+      <p><strong>Missing, transferable:</strong> {{ generated_pack.ats_keyword_gap.missing_transferable | join(', ') or 'None' }}</p>
+      <p><strong>Missing, do not claim:</strong> <span class="badge badge-red">{{ generated_pack.ats_keyword_gap.missing_do_not_claim | join(', ') or 'None' }}</span></p>
+    </div>
+    <div>
+      <h3>Interview prep notes</h3>
+      <ul>
+        {% for note in generated_pack.interview_prep %}
+          <li>{{ note }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <h3 style="margin-top:10px;">Cover letter draft</h3>
+  <div class="pre-box">{{ generated_pack.suitability_text }}</div>
+</div>
+{% endif %}
+
+{% if job_drafts %}
+<div class="card">
+  <h2>Drafts for review</h2>
+  <p class="muted">These drafts stay in the app. Nothing is sent to an employer.</p>
+  {% if job_drafts.screening %}
+    <h3>Screening answers</h3>
+    <ul>
+      {% for item in job_drafts.screening.answers or [] %}
+        <li><strong>{{ item.question }}</strong>: {{ item.answer }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if job_drafts.interview %}
+    <h3>Interview notes</h3>
+    <ul>
+      {% for note in job_drafts.interview.notes or [] %}
+        <li>{{ note }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>
+{% endif %}
+
+<form method="post" action="/jobs/{{ job.id }}/drafts" class="actions-row">
+  <button type="submit" class="btn">Prepare drafts for review</button>
+</form>
+
+<div class="grid-two">
+  <div class="card">
+    <h2>Why this score</h2>
+    <ul>
+      {% for r in job.reasons %}
+        <li>{{ r | plain_reason }}</li>
+      {% endfor %}
+    </ul>
+    <h3 style="margin-top:10px;">Matched keywords</h3>
+    <div class="pill-list">
+      {% for kw in job.matched_keywords %}
+        <span class="badge badge-emerald">{{ kw }}</span>
+      {% else %}
+        <span class="muted">None matched</span>
+      {% endfor %}
+    </div>
+    <h3 style="margin-top:10px;">Do not claim these</h3>
+    <div class="pill-list">
+      {% for kw in job.missing_keywords %}
+        <span class="badge badge-red">{{ kw }}</span>
+      {% else %}
+        <span class="muted">None detected</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Warnings</h2>
+    {% if job.red_flags %}
+      {% for rf in job.red_flags %}
+        <div class="alert-box {% if rf.severity == 'hard' %}alert-err{% else %}alert-warn{% endif %}">
+          <strong>{{ rf | plain_flag }}</strong>
+          {% if rf.evidence %}<div class="muted" style="margin-top:4px;">{{ rf.evidence }}</div>{% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="alert-box alert-ok">No problems found in the title, location, or description.</div>
+    {% endif %}
+
+    {% if packs %}
+      <h3 style="margin-top:12px;">Previous CVs</h3>
+      <ul>
+        {% for p in packs %}
+          <li>
+            {{ p.created_at | uk_time }}:
+            <a href="/exports/file/{{ p.id }}/html">Page</a>
+            {% if p.pdf_path %} | <a href="/exports/file/{{ p.id }}/pdf">PDF</a>{% endif %}
+            | <a href="/exports/file/{{ p.id }}/suitability">Cover letter</a>
+            {% if p.meta.gemini_model %} | Model: {{ p.meta.gemini_model }}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Job description</h2>
+  <div class="pre-box">{{ job.description or 'No description recorded.' }}</div>
+</div>
+{% endblock %}

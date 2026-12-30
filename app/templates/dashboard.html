@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name, outcome_badge, action_flag %}
+{% block title %}Today - Job hunt{% endblock %}
+{% block content %}
+<h1>Today</h1>
+<p class="lead">What needs doing, plus your applications and interviews.</p>
+
+<div class="card">
+  <h2>What needs you today</h2>
+  {% if daily_list %}
+    <ul class="plain-list">
+      {% for item in daily_list %}
+        <li>{% if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Nothing needs you right now. Employer emails and calls stay with you.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Needs action from you</h2>
+  <p class="muted">This app cannot read every mailbox. If a test or assessment is missing here, add the action yourself. Only add a deadline or link if you have one.</p>
+  {% if action_groups %}
+    {% for group in action_groups %}
+      <h3 class="action-group-title {% if group.key == 'overdue' %}is-overdue{% elif group.key in ('today', 'soon') %}is-soon{% endif %}">{{ group.label }}</h3>
+      <div class="table-wrap">
+        <table class="data-table app-list">
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th class="hide-phone">Task</th>
+              <th class="hide-phone">Due</th>
+              <th class="col-status hide-phone">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in group.rows %}
+            <tr class="{% if item.group == 'overdue' %}is-overdue{% elif item.group in ('today', 'soon') %}is-soon{% endif %}">
+              <td>
+                <a class="cell-main" href="/applications/{{ item.application_id }}">{{ item.role }}</a>
+                <div class="cell-sub hide-desktop">{{ employer_name(item.employer) }}</div>
+                <div class="cell-sub hide-desktop">{{ item.task }}</div>
+                {% if item.source == 'known' %}<div class="cell-sub">{{ item.source_excerpt or 'Deadline recorded from the HSE assessment request.' }}</div>
+                {% elif item.source == 'tracker' %}<div class="cell-sub">From the tracker{% if item.source_excerpt %}: {{ item.source_excerpt }}{% endif %}</div>
+                {% elif item.source in ('notes', 'email') %}<div class="cell-sub">From saved {{ 'email' if item.source == 'email' else 'notes' }}{% if item.source_excerpt %}: {{ item.source_excerpt }}{% endif %}</div>
+                {% elif item.source == 'gemini' %}<div class="cell-sub">Suggested for review{% if item.source_excerpt %}: {{ item.source_excerpt }}{% endif %}</div>{% endif %}
+                {% if item.group == 'overdue' %}<div class="cell-note cell-note-overdue">Overdue{% if item.deadline %} · {{ item.deadline | uk_deadline }}{% endif %}</div>
+                {% elif item.group == 'today' %}<div class="cell-note">Due today{% if item.deadline %} · {{ item.deadline | uk_deadline }}{% endif %}</div>
+                {% elif item.group == 'soon' %}<div class="cell-note">Due soon{% if item.deadline %} · {{ item.deadline | uk_deadline }}{% endif %}</div>
+                {% elif item.group == 'later' %}<div class="cell-sub hide-desktop">Due later{% if item.deadline %} · {{ item.deadline | uk_deadline }}{% endif %}</div>
+                {% elif item.deadline %}<div class="cell-sub hide-desktop">Due {{ item.deadline | uk_deadline }}</div>
+                {% else %}<div class="cell-sub hide-desktop">No deadline recorded</div>{% endif %}
+                {% if item.link %}<div class="cell-sub"><a href="{{ item.link }}" target="_blank" rel="noopener noreferrer">Open link</a></div>{% endif %}
+                {% if item.deadline %}<div class="cell-sub"><a href="/actions/{{ item.id }}/calendar.ics">Add to calendar</a></div>{% endif %}
+                <div class="action-tap-row">
+                  <form method="post" action="/actions/{{ item.id }}/done"><input type="hidden" name="return_to" value="/"><button type="submit" class="btn btn-emerald">Done</button></form>
+                  <form method="post" action="/actions/{{ item.id }}/snooze"><input type="hidden" name="return_to" value="/"><button type="submit" class="btn">Snooze</button></form>
+                  <form method="post" action="/actions/{{ item.id }}/not-needed"><input type="hidden" name="return_to" value="/"><button type="submit" class="btn">Not needed</button></form>
+                </div>
+              </td>
+              <td class="hide-phone">{{ item.task }}{% if item.source == 'known' %}<div class="cell-sub">{{ item.source_excerpt }}</div>{% elif item.source == 'tracker' %}<div class="cell-sub">From the tracker</div>{% elif item.source in ('notes', 'email') %}<div class="cell-sub">From saved {{ 'email' if item.source == 'email' else 'notes' }}</div>{% elif item.source == 'gemini' %}<div class="cell-sub">Suggested for review</div>{% endif %}{% if item.link %}<div class="cell-sub"><a href="{{ item.link }}" target="_blank" rel="noopener noreferrer">Open link</a></div>{% endif %}</td>
+              <td class="hide-phone">
+                {% if item.group == 'overdue' %}<span class="badge badge-red">Overdue</span>
+                {% elif item.group == 'today' %}<span class="badge badge-amber">Due today</span>
+                {% elif item.group == 'soon' %}<span class="badge badge-amber">Due soon</span>
+                {% elif item.group == 'later' %}<span class="badge badge-slate">Due later</span>
+                {% endif %}
+                {% if item.deadline %}<div class="cell-sub">{{ item.deadline | uk_deadline }}</div>{% else %}No deadline recorded{% endif %}
+              </td>
+              <td class="hide-phone">
+                <div class="row-actions">
+                  <form method="post" action="/actions/{{ item.id }}/done"><input type="hidden" name="return_to" value="/"><button type="submit" class="btn btn-emerald">Done</button></form>
+                  <form method="post" action="/actions/{{ item.id }}/snooze"><input type="hidden" name="return_to" value="/"><button type="submit" class="btn">Snooze</button></form>
+                  <form method="post" action="/actions/{{ item.id }}/not-needed"><input type="hidden" name="return_to" value="/"><button type="submit" class="btn">Not needed</button></form>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  {% else %}
+    <p class="muted">No tests or other actions are waiting. Add one below if a role needs something from you.</p>
+  {% endif %}
+
+  <h3>Add an action</h3>
+  <form method="post" action="/actions/add" class="action-form">
+    <input type="hidden" name="return_to" value="/">
+    <label for="today-application">Application</label>
+    <select id="today-application" name="application_id" required>
+      <option value="">Choose an application</option>
+      {% for app in action_applications %}
+        <option value="{{ app.id }}" {% if form_application_id == app.id|string %}selected{% endif %}>{{ employer_name(app.employer) }} · {{ app.role }}</option>
+      {% endfor %}
+    </select>
+    <label for="today-task">Task</label>
+    <input type="text" id="today-task" name="task" value="{{ form_task }}" required placeholder="For example, complete a test">
+    <label for="today-date">Deadline date (UK time, optional)</label>
+    <input type="text" id="today-date" name="deadline_date" value="{{ form_deadline_date }}" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
+    <label for="today-time">Deadline time (UK time, optional)</label>
+    <input type="time" id="today-time" name="deadline_time" value="{{ form_deadline_time }}">
+    <label for="today-link">Link (optional)</label>
+    <input type="url" id="today-link" name="link" value="{{ form_link }}" placeholder="https://">
+    <button type="submit" class="btn btn-primary">Add an action</button>
+  </form>
+</div>
+
+<div class="grid-cards">
+  <a class="stat-card" href="/needs">
+    <div class="stat-value num">{{ stats.interviews }}</div>
+    <div class="stat-label">Interviews</div>
+  </a>
+  <a class="stat-card stat-emerald" href="/jobs">
+    <div class="stat-value num">{{ stats.strong_fits + stats.good_fits }}</div>
+    <div class="stat-label">Best matches</div>
+  </a>
+  <a class="stat-card stat-sky" href="/applications">
+    <div class="stat-value num">{{ stats.applications }}</div>
+    <div class="stat-label">Applied</div>
+  </a>
+  <a class="stat-card" href="/queue">
+    <div class="stat-value num">{{ stats.ready_queue + stats.paused_queue }}</div>
+    <div class="stat-label">Ready to apply</div>
+  </a>
+  <a class="stat-card" href="/cv-issues">
+    <div class="stat-value num">{{ stats.cv_issues or 0 }}</div>
+    <div class="stat-label">CV problems</div>
+  </a>
+</div>
+
+<div class="card">
+  <div class="section-head">
+    <h2>Interviews and replies</h2>
+    <a href="/needs">Open list</a>
+  </div>
+  {% if stats.needs_count %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Item</th><th class="col-status">Count</th></tr></thead>
+        <tbody>
+          {% if stats.interviews %}<tr><td><a href="/needs">Interviews or live conversations</a></td><td class="num">{{ stats.interviews }}</td></tr>{% endif %}
+          {% if stats.open_questions %}<tr><td><a href="/needs">Screening questions to answer</a></td><td class="num">{{ stats.open_questions }}</td></tr>{% endif %}
+          {% if stats.paused_queue %}<tr><td><a href="/needs">Paused applications</a></td><td class="num">{{ stats.paused_queue }}</td></tr>{% endif %}
+          {% if stats.pending_emails %}<tr><td><a href="/needs">Employer emails to review</a></td><td class="num">{{ stats.pending_emails }}</td></tr>{% endif %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="muted">Nothing is waiting right now. Employer emails and calls stay with you.</p>
+  {% endif %}
+  {% if stats.due_followups %}
+    <p class="muted"><a href="/followups">{{ stats.due_followups }} older follow-up{{ '' if stats.due_followups == 1 else 's' }}</a> stay on the Follow-ups page.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="section-head">
+    <h2>Best matches</h2>
+    <a href="/jobs">See all best matches</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th class="col-score hide-phone">Match</th>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th class="hide-phone">Pay</th>
+          <th class="col-status hide-phone">Match</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in top_jobs %}
+        <tr>
+          <td class="num hide-phone"><strong>{{ job.fit_score }}</strong></td>
+          <td>
+            <a class="cell-main" href="/jobs/{{ job.id }}">{{ job.title }}</a>
+            <div class="cell-sub hide-desktop">{{ employer_name(job.company) }} · {{ job.location or 'UK' }}</div>
+            <div class="cell-sub hide-desktop">{{ job.recommendation | plain_recommendation }} · Match {{ job.fit_score }}</div>
+          </td>
+          <td class="hide-phone">{{ employer_name(job.company) }}</td>
+          <td class="hide-phone num">{{ job | salary_fmt }}</td>
+          <td class="hide-phone">{{ job.recommendation | plain_recommendation }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">No best matches waiting. Dismissed roles are not counted here.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-head">
+    <h2>Recent applications</h2>
+    <a href="/applications">See all applications</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th class="col-date hide-phone">Applied</th>
+          <th class="col-status">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for app in recent_apps %}
+        <tr>
+          <td>
+            <a class="cell-main" href="/applications/{{ app.id }}">{{ app.role }}</a>
+            <div class="cell-sub hide-desktop">{{ employer_name(app.employer) }} · {{ (app.date_applied or app.date_applied_raw) | uk_date }}</div>
+          </td>
+          <td class="hide-phone">{{ employer_name(app.employer) }}</td>
+          <td class="num cell-nowrap hide-phone">{{ (app.date_applied or app.date_applied_raw) | uk_date }}</td>
+          <td>{{ outcome_badge(app.outcome_category) }}{% if app.action_flag %} {{ action_flag(app.action_flag) }}{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="muted">No applications imported yet. Tracker import is under More, then Settings.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="actions-row">
+    <button class="btn btn-emerald" hx-post="/actions/collect" hx-target="#action-result" hx-swap="innerHTML">Find jobs now</button>
+    <a class="btn" href="/queue">See roles ready to apply</a>
+  </div>
+  <p class="muted">
+    {% if last_search.recorded %}
+      Last job search: {{ last_search.when | uk_time }}.
+      {% if last_search.overdue %} Job search is overdue.{% endif %}
+    {% else %}
+      No job search has been recorded yet. Job search is overdue.
+    {% endif %}
+  </p>
+  {% if submission.allowed %}
+  <p class="muted">Automatic submission is switched on. That does not mean applications are being sent. Employer emails and calls stay with you.</p>
+  {% else %}
+  <p class="muted">Applications are not sent automatically. Employer emails and calls stay with you.</p>
+  {% endif %}
+  <div id="action-result" class="muted"></div>
+</div>
+{% endblock %}

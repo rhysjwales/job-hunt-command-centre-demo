@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Exports - Job hunt{% endblock %}
+{% block content %}
+<h1>Exports</h1>
+
+<div class="card">
+  <h2>Weekly report</h2>
+  <p class="muted">A short summary of applications, interviews, and what to do next.</p>
+  <p><a class="btn btn-primary" href="/reports/weekly">Preview weekly report</a> <a class="btn" href="/reports/weekly.pdf">Download A4 PDF</a> <a class="btn" href="/reports/weekly.md">Download Markdown</a></p>
+</div>
+
+<div class="card">
+  <h2>Jobcentre report</h2>
+  <p class="muted">Choose the dates since your last appointment. You can download a PDF or spreadsheet.</p>
+  <form method="post" action="/exports/jobcentre" class="filters-form">
+    <label for="since_date" class="muted">From date:</label>
+    <input type="date" id="since_date" name="from_date" value="{{ default_since }}" required>
+    <label for="until_date" class="muted">To date:</label>
+    <input type="date" id="until_date" name="to_date" value="{{ default_until }}">
+    <button type="submit" class="btn btn-emerald">Generate Jobcentre report</button>
+  </form>
+  {% if jobcentre_latest %}
+  <h3>Latest Jobcentre report: {{ jobcentre_latest.title }}</h3>
+  <div class="grid-cards">
+    <div class="stat-card stat-sky"><div class="stat-value">{{ jobcentre_latest.meta.applications_submitted or 0 }}</div><div class="stat-label">Applications submitted</div></div>
+    <div class="stat-card stat-emerald"><div class="stat-value">{{ jobcentre_latest.meta.interviews_and_calls or 0 }}</div><div class="stat-label">Interviews and calls</div></div>
+    <div class="stat-card stat-red"><div class="stat-value">{{ jobcentre_latest.meta.rejections_in_period or 0 }}</div><div class="stat-label">Rejections in period</div></div>
+    <div class="stat-card"><div class="stat-value">{{ jobcentre_latest.meta.activity_count or 0 }}</div><div class="stat-label">Activity log entries</div></div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Export History</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th class="hide-phone">Created</th>
+          <th>Type</th>
+          <th>Title</th>
+          <th>Downloads</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ex in exports %}
+        <tr>
+          <td class="hide-phone" style="white-space:nowrap;">{{ ex.created_at | uk_time }}</td>
+          <td><span class="badge badge-sky">{% if ex.export_type == 'tailored_pack' %}CV pack{% elif ex.export_type == 'weekly_report' %}Weekly report{% elif ex.export_type == 'jobcentre' %}Jobcentre report{% else %}{{ ex.export_type.replace('_', ' ') }}{% endif %}</span></td>
+          <td><strong>{{ ex.title }}</strong></td>
+          <td style="white-space:nowrap;">
+            {% if ex.html_path %}
+              <a class="btn btn-sm" href="/exports/file/{{ ex.id }}/html">Page</a>
+            {% endif %}
+            {% if ex.pdf_path %}
+              <a class="btn btn-sm btn-emerald" href="/exports/file/{{ ex.id }}/pdf">PDF</a>
+            {% endif %}
+            {% if ex.meta.markdown_path %}
+              <a class="btn btn-sm" href="/exports/file/{{ ex.id }}/markdown">Markdown</a>
+            {% endif %}
+            {% if ex.meta.csv_path %}
+              <a class="btn btn-sm" href="/exports/file/{{ ex.id }}/csv">Spreadsheet</a>
+            {% endif %}
+            {% if ex.export_type == 'tailored_pack' %}
+              <a class="btn btn-sm" href="/exports/file/{{ ex.id }}/suitability">Suitability</a>
+              <a class="btn btn-sm" href="/exports/file/{{ ex.id }}/prep">Prep</a>
+              <a class="btn btn-sm" href="/exports/file/{{ ex.id }}/gap">Keyword check</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="4" class="muted">No exports generated yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

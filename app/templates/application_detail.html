@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name, outcome_badge, action_flag %}
+{% block title %}{{ application.role }} - Job hunt{% endblock %}
+{% block content %}
+<p><a href="/applications">Back to Applications</a></p>
+<div class="card">
+  <h1>{{ application.role }}</h1>
+  <p class="cell-main">{{ employer_name(application.employer) }}</p>
+  <p>{{ outcome_badge(application.outcome_category) }}{% if application.action_flag %} {{ action_flag(application.action_flag) }}{% endif %}</p>
+  <dl class="detail-meta">
+    <div><span class="k">Applied</span><span>{{ (application.date_applied or application.date_applied_raw) | uk_date or 'Date not recorded' }}</span></div>
+    {% if application.location_work_pattern %}<div><span class="k">Location</span><span>{{ application.location_work_pattern }}</span></div>{% endif %}
+    {% if application.type_pay_raw %}<div><span class="k">Pay</span><span>{{ application.type_pay_raw }}</span></div>{% endif %}
+    {% if application.source_board %}<div><span class="k">Found on</span><span>{{ application.source_board | plain_source_board }}</span></div>{% endif %}
+  </dl>
+  {% if application.legacy_generic_cv %}
+    <p class="muted">legacy generic CV (sent before tailored-CV rule)</p>
+  {% elif not cv_record.ok %}
+    <div class="alert-box alert-err">no tailored CV recorded. {{ cv_record.reason }}</div>
+  {% elif stored_cv and stored_cv.ok %}
+    <p>
+      CV used:
+      <a href="/applications/{{ application.id }}/cv">{{ stored_cv.filename }}</a>
+      {% if stored_cv.page_count %} · {{ stored_cv.page_count }} page(s){% endif %}
+      {% if stored_cv.uploaded_at %} · saved {{ stored_cv.uploaded_at | uk_date }}{% endif %}
+    </p>
+  {% elif application.cv_filename or cv_record.filename %}
+    <p>CV used: {{ application.cv_filename or cv_record.filename }}{% if application.cv_page_count %} · {{ application.cv_page_count }} page(s){% endif %}</p>
+  {% endif %}
+  {% if application.canonical_url %}<p><a class="btn" href="{{ application.canonical_url }}" target="_blank" rel="noopener noreferrer">Open listing</a></p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Ask for AI suggestions</h2>
+  <p class="muted">Rule-based suggestions already run from notes and saved mail. Use this only if you want Gemini to look at this one application.</p>
+  <form method="post" action="/applications/{{ application.id }}/ai-actions">
+    <button type="submit" class="btn">Suggest actions with AI</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Notes and CV used</h2>
+  <p class="muted">Record a reapplication note or the CV filename used. A saved CV filename counts for the Applied check. The generic base CV cannot be recorded.</p>
+  <form method="post" action="/applications/{{ application.id }}/details" class="action-form">
+    <input type="hidden" name="return_to" value="/applications/{{ application.id }}">
+    <label for="app-notes">Notes</label>
+    <textarea id="app-notes" name="notes" rows="4">{{ application.notes | plain_notes }}</textarea>
+    <label for="app-cv-filename">CV filename</label>
+    <input type="text" id="app-cv-filename" name="cv_filename" value="{{ application.cv_filename or '' }}" placeholder="Tailored CV filename">
+    <button type="submit" class="btn btn-primary">Save notes and CV</button>
+  </form>
+  <form method="post" action="/applications/{{ application.id }}/upload-cv" enctype="multipart/form-data" class="action-form">
+    <label for="app-cv-file">Upload a tailored CV (PDF or DOCX, up to 5 MB)</label>
+    <input type="file" id="app-cv-file" name="cv_file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+    <button type="submit" class="btn">Upload CV</button>
+  </form>
+  {% if application.legacy_generic_cv %}
+    <form method="post" action="/applications/{{ application.id }}/legacy-generic-cv">
+      <input type="hidden" name="enabled" value="0">
+      <button type="submit" class="btn">Clear legacy generic CV mark</button>
+    </form>
+  {% else %}
+    <form method="post" action="/applications/{{ application.id }}/legacy-generic-cv">
+      <input type="hidden" name="enabled" value="1">
+      <button type="submit" class="btn">Mark as legacy generic CV (sent before tailored-CV rule)</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Job page for Prepare CV</h2>
+  {% if linked_job_id %}
+    <p>Linked job page: <a href="/jobs/{{ linked_job_id }}">Open job {{ linked_job_id }}</a></p>
+    <form method="post" action="/applications/{{ application.id }}/prepare-cv">
+      <button type="submit" class="btn btn-emerald">Prepare CV</button>
+    </form>
+  {% else %}
+    <p class="muted">This application has no linked job page, so Prepare CV cannot run yet. Paste the advert below to create one.</p>
+  {% endif %}
+  <form method="post" action="/applications/{{ application.id }}/link-job" class="action-form">
+    <label for="link-employer">Employer</label>
+    <input type="text" id="link-employer" name="employer" value="{{ application.employer }}" required>
+    <label for="link-role">Role</label>
+    <input type="text" id="link-role" name="role" value="{{ application.role }}" required>
+    <label for="link-url">URL</label>
+    <input type="url" id="link-url" name="url" value="{{ application.canonical_url or '' }}" placeholder="https://">
+    <label for="link-description">Job description</label>
+    <textarea id="link-description" name="description" rows="8" required placeholder="Paste the job description"></textarea>
+    <button type="submit" class="btn btn-primary">{% if linked_job_id %}Update linked job page{% else %}Create job page{% endif %}</button>
+  </form>
+</div>
+
+{% if open_actions %}
+<div class="card">
+  <h2>Checklist</h2>
+  <p class="muted">Tick each test or task on its own.</p>
+  {% for item in open_actions %}
+    <div class="action-block {% if item.group == 'overdue' %}is-overdue{% elif item.group in ('today', 'soon') %}is-soon{% endif %}">
+      <p><strong>{{ item.task }}</strong></p>
+      {% if item.source == 'known' %}<p class="muted">{{ item.source_excerpt or 'Deadline recorded from the HSE assessment request.' }}</p>
+      {% elif item.source == 'tracker' %}<p class="muted">From the tracker{% if item.source_excerpt %}: {{ item.source_excerpt }}{% endif %}</p>
+      {% elif item.source in ('notes', 'email') %}<p class="muted">From saved {{ 'email' if item.source == 'email' else 'notes' }}{% if item.source_excerpt %}: {{ item.source_excerpt }}{% endif %}</p>
+      {% elif item.source == 'gemini' %}<p class="muted">Suggested for review{% if item.source_excerpt %}: {{ item.source_excerpt }}{% endif %}</p>{% endif %}
+      {% if item.status == 'snoozed' %}<p class="muted">Snoozed until {{ item.snoozed_until | uk_date }}</p>{% endif %}
+      {% if item.group == 'overdue' %}<p class="cell-note cell-note-overdue">Overdue{% if item.deadline %} · {{ item.deadline | uk_deadline }}{% endif %}</p>
+      {% elif item.group == 'today' %}<p class="cell-note">Due today{% if item.deadline %} · {{ item.deadline | uk_deadline }}{% endif %}</p>
+      {% elif item.group == 'soon' %}<p class="cell-note">Due soon{% if item.deadline %} · {{ item.deadline | uk_deadline }}{% endif %}</p>
+      {% elif item.deadline %}<p>Due {{ item.deadline | uk_deadline }}</p>
+      {% else %}<p class="muted">No deadline recorded</p>{% endif %}
+      {% if item.link %}<p><a href="{{ item.link }}" target="_blank" rel="noopener noreferrer">Open link</a></p>{% endif %}
+      {% if item.deadline %}<p><a href="/actions/{{ item.id }}/calendar.ics">Add to calendar</a></p>{% endif %}
+      <div class="actions-row">
+        <form method="post" action="/actions/{{ item.id }}/done">
+          <input type="hidden" name="return_to" value="/applications/{{ application.id }}">
+          <button type="submit" class="btn btn-emerald">Done</button>
+        </form>
+        <form method="post" action="/actions/{{ item.id }}/snooze">
+          <input type="hidden" name="return_to" value="/applications/{{ application.id }}">
+          <button type="submit" class="btn">Snooze</button>
+        </form>
+        <form method="post" action="/actions/{{ item.id }}/not-needed">
+          <input type="hidden" name="return_to" value="/applications/{{ application.id }}">
+          <button type="submit" class="btn">Not needed</button>
+        </form>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if suggested_actions %}
+<div class="card">
+  <h2>Suggested from notes or email</h2>
+  <p class="muted">Confirm this only if you still need to do it. Add a deadline or link if you have one.</p>
+  {% for item in suggested_actions %}
+    <form method="post" action="/actions/{{ item.id }}/confirm" class="action-form">
+      <input type="hidden" name="return_to" value="/applications/{{ application.id }}">
+      {% if item.source_excerpt %}<p>{% if item.source == 'gemini' %}Suggested for review{% elif item.source == 'email' %}From saved email{% else %}From saved notes{% endif %}: {{ item.source_excerpt }}</p>{% endif %}
+      <label for="suggest-task-{{ item.id }}">Task</label>
+      <input type="text" id="suggest-task-{{ item.id }}" name="task" value="{{ item.task }}" required>
+      <label for="suggest-date-{{ item.id }}">Deadline date (UK time, optional)</label>
+      <input type="text" id="suggest-date-{{ item.id }}" name="deadline_date" value="{{ item.deadline | uk_date_input }}" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
+      <label for="suggest-time-{{ item.id }}">Deadline time (UK time, optional)</label>
+      <input type="time" id="suggest-time-{{ item.id }}" name="deadline_time" value="{{ item.deadline[11:16] if item.deadline and item.deadline|length >= 16 else '' }}">
+      <label for="suggest-link-{{ item.id }}">Link (optional)</label>
+      <input type="url" id="suggest-link-{{ item.id }}" name="link" value="{{ item.link }}" placeholder="https://">
+      <div class="actions-row">
+        <button type="submit" class="btn btn-primary">Confirm</button>
+      </div>
+    </form>
+    <form method="post" action="/actions/{{ item.id }}/dismiss">
+      <input type="hidden" name="return_to" value="/applications/{{ application.id }}">
+      <button type="submit" class="btn">Not this</button>
+    </form>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Record an action</h2>
+  <p class="muted">Use this for a test, assessment, or anything else you must do. This stays in the app.</p>
+  <p class="muted">This app cannot read every mailbox. If an assessment email is missing here, add the action yourself. Only add a deadline or link if you have one.</p>
+  <form method="post" action="/applications/{{ application.id }}/actions" class="action-form">
+    <input type="hidden" name="return_to" value="/applications/{{ application.id }}">
+    <label for="action-task">Task</label>
+    <input type="text" id="action-task" name="task" value="{{ form_task }}" required placeholder="For example, complete a test">
+    <label for="action-date">Deadline date (UK time, optional)</label>
+    <input type="text" id="action-date" name="deadline_date" value="{{ form_deadline_date }}" placeholder="dd/mm/yyyy" inputmode="numeric" autocomplete="off">
+    <label for="action-time">Deadline time (UK time, optional)</label>
+    <input type="time" id="action-time" name="deadline_time" value="{{ form_deadline_time }}">
+    <label for="action-link">Link (optional)</label>
+    <input type="url" id="action-link" name="link" value="{{ form_link }}" placeholder="https://">
+    <button type="submit" class="btn btn-primary">Save action</button>
+  </form>
+</div>
+
+{% if duplicates %}
+<div class="card">
+  <h2>Possible duplicate applications</h2>
+  <p class="muted">These look like the same role. Nothing has been deleted.</p>
+  <ul class="plain-list">
+    {% for item in duplicates %}
+      <li><a href="/applications/{{ item.id }}">{{ item.role }}</a> · {{ item.status_raw or item.outcome_category }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if matched_job %}
+<div class="card">
+  <h2>Advert</h2>
+  <p><a href="/jobs/{{ matched_job.id }}">Open saved advert</a>{% if matched_job.url %} · <a href="{{ matched_job.resolved_url or matched_job.url }}" target="_blank" rel="noopener noreferrer">Open listing</a>{% endif %}</p>
+  <div class="pre-box">{{ matched_job.description or 'No advert text is saved.' }}</div>
+</div>
+{% endif %}
+
+{% if cv_sent %}
+<div class="card">
+  <h2>{{ cv_sent.heading or 'CV draft' }}</h2>
+  <p>{{ cv_sent.label }}</p>
+  {% if cv_sent.kind != 'sent' %}<p class="muted">DRAFT for Alex to review</p>{% endif %}
+  {% if cv_sent.export_id %}
+    <p><a href="/exports/file/{{ cv_sent.export_id }}/html">Open CV draft</a></p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if contact_events %}
+<div class="card">
+  <h2>Contact</h2>
+  <ul class="plain-list">
+    {% for item in contact_events %}
+      <li>{{ item.when or 'Date not recorded' }}{% if item.who %} · {{ item.who }}{% endif %}{% if item.detail %}: {{ item.detail }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if interview.date or interview.round or interview.interviewer or interview.join_link %}
+<div class="card">
+  <h2>Interview</h2>
+  {% if interview.date %}<p>Date: {{ interview.date }}</p>{% endif %}
+  {% if interview.round %}<p>Round: {{ interview.round }}</p>{% endif %}
+  {% if interview.interviewer %}<p>Interviewer: {{ interview.interviewer }}</p>{% endif %}
+  {% if interview.join_link %}<p><a href="{{ interview.join_link }}" target="_blank" rel="noopener noreferrer">Join link</a></p>{% endif %}
+</div>
+{% endif %}
+
+{% if timeline %}
+<div class="card">
+  <h2>Timeline</h2>
+  <ul class="plain-list">
+    {% for item in timeline %}
+      <li>{{ item.when or 'Date not recorded' }} · {{ item.label }}{% if item.detail %}: {{ item.detail }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if done_actions %}
+<div class="card">
+  <h2>History</h2>
+  <ul class="plain-list">
+    {% for item in done_actions %}
+      <li>{{ item.task }} · {% if item.status == 'not_needed' %}Not needed{% else %}Done{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

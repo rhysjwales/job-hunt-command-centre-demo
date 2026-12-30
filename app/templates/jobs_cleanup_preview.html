@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name %}
+{% block title %}Clear bad data - Job hunt{% endblock %}
+{% block content %}
+<h1>Clear bad data</h1>
+<p class="lead">Preview only. Nothing is deleted until you confirm.</p>
+
+<div class="card">
+  <h2>{{ preview.label }}</h2>
+  <p><strong>{{ preview.count }}</strong> job lead{{ 's' if preview.count != 1 }} would be deleted.</p>
+  <p class="muted">Your applications and Google Sheets are not changed.</p>
+
+  {% if preview.count %}
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr><th class="hide-phone">ID</th><th>Role</th><th class="hide-phone">Company</th><th class="hide-phone">Source</th><th class="hide-phone">Status</th><th class="hide-phone">Fit</th><th class="hide-phone">Reason</th></tr>
+      </thead>
+      <tbody>
+        {% for it in preview['items'] %}
+        <tr>
+          <td class="hide-phone">#{{ it.id }}</td>
+          <td>
+            <span class="cell-main">{{ it.title or '(no title)' }}</span>
+            <div class="cell-sub hide-desktop">{{ employer_name(it.company) }} · {{ it.user_status | plain_user_status }} · Match {{ it.fit_score }}</div>
+            <div class="cell-sub hide-desktop">{{ it.reason }}</div>
+          </td>
+          <td class="hide-phone">{{ employer_name(it.company) }}</td>
+          <td class="hide-phone">{{ it.source }}</td>
+          <td class="hide-phone">{{ it.user_status | plain_user_status }}</td>
+          <td class="hide-phone">{{ it.fit_score }}</td>
+          <td class="muted hide-phone">{{ it.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <form method="post" action="/jobs/cleanup/apply" class="actions-row" style="margin-top:12px;"
+        onsubmit="return confirm('Delete {{ preview.count }} job lead{{ 's' if preview.count != 1 }}? This cannot be undone.');">
+    <input type="hidden" name="mode" value="{{ preview.mode }}">
+    <input type="hidden" name="confirm" value="yes">
+    <button type="submit" class="btn btn-red">Confirm: delete {{ preview.count }} job lead{{ 's' if preview.count != 1 }}</button>
+    <a href="/jobs" class="btn">Cancel</a>
+  </form>
+  {% else %}
+  <p class="muted">Nothing to clear for this option.</p>
+  <p><a href="/jobs?show_all=true" class="btn">Back to all jobs found</a></p>
+  {% endif %}
+</div>
+{% endblock %}

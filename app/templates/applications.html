@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import employer_name, outcome_badge, action_flag %}
+{% block title %}Applications - Job hunt{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Applications</h1>
+    <p class="lead">Roles you have already applied for, with one status each.</p>
+  </div>
+  <a href="/applications/export.csv" class="btn btn-sm">Export</a>
+</div>
+
+<div class="card">
+  <form method="get" action="/applications" class="filters-form">
+    <label class="sr-only" for="apps-q">Search applications</label>
+    <input type="text" id="apps-q" name="q" value="{{ q }}" placeholder="Search role or employer">
+    <label class="sr-only" for="apps-outcome">Status</label>
+    <select id="apps-outcome" name="outcome">
+      <option value="">All statuses</option>
+      {% for cat in ['awaiting', 'interview', 'in_progress', 'rejected', 'no_response', 'offer', 'withdrawn', 'closed'] %}
+        <option value="{{ cat }}" {% if outcome == cat %}selected{% endif %}>{{ cat | plain_outcome }}</option>
+      {% endfor %}
+    </select>
+    <details class="filter-more">
+      <summary>More filters</summary>
+      <label class="sr-only" for="apps-role-family">Role type</label>
+      <select id="apps-role-family" name="role_family">
+        <option value="">All role types</option>
+        {% for fam in ['iam_governance', 'access_admin', 'business_systems_analyst', 'app_support_2nd_line', 'cyber_ai_governance', 'project_support', 'iam_engineer_bridge', 'general_it', 'other'] %}
+          <option value="{{ fam }}" {% if role_family == fam %}selected{% endif %}>{{ fam | plain_role_family }}</option>
+        {% endfor %}
+      </select>
+      <label class="sr-only" for="apps-source-board">Job board</label>
+      <select id="apps-source-board" name="source_board">
+        <option value="">Anywhere</option>
+        {% for b in boards %}
+          <option value="{{ b }}" {% if source_board == b %}selected{% endif %}>{{ b | plain_source_board }}</option>
+        {% endfor %}
+      </select>
+    </details>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="/applications" class="btn">Reset</a>
+  </form>
+
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th class="hide-phone">Employer</th>
+          <th class="col-date hide-phone">Applied</th>
+          <th class="hide-phone">Location</th>
+          <th class="hide-phone">Found on</th>
+          <th class="col-status">Status</th>
+          <th class="hide-phone">CV used</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for app in applications %}
+        <tr>
+          <td>
+            <a class="cell-main" href="/applications/{{ app.id }}">{{ app.role }}</a>
+            <div class="cell-sub hide-desktop">{{ employer_name(app.employer) }}{% if app.location_work_pattern %} · {{ app.location_work_pattern }}{% endif %}</div>
+            <div class="cell-sub hide-desktop">{{ (app.date_applied or app.date_applied_raw) | uk_date }}</div>
+          </td>
+          <td class="hide-phone">{{ employer_name(app.employer) }}</td>
+          <td class="num cell-nowrap hide-phone">{{ (app.date_applied or app.date_applied_raw) | uk_date }}</td>
+          <td class="hide-phone">{{ app.location_work_pattern or "Not stated" }}</td>
+          <td class="hide-phone">{{ app.source_board | plain_source_board }}</td>
+          <td>{{ outcome_badge(app.outcome_category) }}{% if app.action_flag %} {{ action_flag(app.action_flag) }}{% endif %}</td>
+          <td class="hide-phone">{% if app.cv_filename %}{{ app.cv_filename }}{% elif app.legacy_generic_cv %}<span class="muted">legacy generic CV (sent before tailored-CV rule)</span>{% else %}<span class="badge badge-amber">no tailored CV recorded</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="muted">No applications found. Import the tracker from Settings.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,581 @@
+{% extends "base.html" %}
+{% block title %}Search - Job hunt{% endblock %}
+{% block content %}
+<h1>Search</h1>
+<p class="muted">Open job boards, paste extra leads, or pull company boards. Nothing is submitted automatically.</p>
+
+{% if import_result %}
+<div class="card">
+  <h2>Import result</h2>
+  <p>
+    <span class="badge badge-emerald">{{ import_result.inserted }} added to shortlist</span>
+    <span class="badge badge-amber">{{ import_result.duplicates }} duplicates skipped</span>
+    <span class="badge badge-slate">{{ import_result.invalid }} invalid</span>
+    <span class="muted">from {{ import_result.received }} parsed lead(s)</span>
+  </p>
+  {% if import_result.feeds %}
+  <ul>
+    {% for f in import_result.feeds %}
+    <li>{{ f.feed }}: {% if f.ok %}<span class="result-inserted">OK</span>{% else %}<span class="result-invalid">Unavailable</span>{% endif %}, fetched {{ f.fetched }}, matched {{ f.matched }}{% if f.added is defined %}, added {{ f.added }}, skipped {{ f.skipped }}{% endif %}. <span class="muted">{{ f.message }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if import_result.results %}
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead><tr><th>Role</th><th class="hide-phone">Company</th><th>Result</th><th class="hide-phone">Fit</th><th class="hide-phone">Detail</th></tr></thead>
+      <tbody>
+        {% for r in import_result.results %}
+        <tr>
+          <td>
+            {% if r.job_id %}<a class="cell-main" href="/jobs/{{ r.job_id }}">{{ r.title or '(no title)' }}</a>{% else %}<span class="cell-main">{{ r.title or '(no title)' }}</span>{% endif %}
+            <div class="cell-sub hide-desktop">{{ r.company | plain_employer }}{% if r.fit_score is defined %} · Match {{ r.fit_score }}{% endif %}</div>
+          </td>
+          <td class="hide-phone">{{ r.company | plain_employer }}</td>
+          <td class="result-{{ r.status }}">{{ r.status }}</td>
+          <td class="hide-phone">{% if r.fit_score is defined %}{{ r.fit_score }} ({{ r.recommendation | plain_recommendation }}){% endif %}</td>
+          <td class="muted hide-phone">{{ r.reason or '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  <p><a class="btn btn-sm" href="/jobs?user_status=shortlisted">Open shortlisted jobs</a> <a class="btn btn-sm" href="/kanban">Open board</a></p>
+</div>
+{% endif %}
+
+<div class="card" id="paste">
+  <h2>Paste extra leads</h2>
+  <p class="muted">Paste a list of jobs. Duplicates are skipped and new leads are added to the shortlist.</p>
+  <form method="post" action="/search/import-paste">
+    <label class="sr-only" for="pasted_text">Paste job leads</label>
+    <textarea id="pasted_text" name="pasted_text" rows="10" placeholder="Paste job leads here..."></textarea>
+    <div class="copy-row">
+      <label for="paste_source" class="muted">Came from:</label>
+      <select id="paste_source" name="source">
+        <option value="gemini-chat">Pasted list</option>
+        <option value="grok-bot-assistant">Another search</option>
+        <option value="manual-paste">Typed in</option>
+      </select>
+      <button type="submit" class="btn btn-emerald">Import pasted leads</button>
+    </div>
+  </form>
+</div>
+
+<div class="card" id="prompts">
+  <h2>Search prompts</h2>
+  <p class="muted">These prompts already include jobs you have applied for, so repeats can be skipped.</p>
+  <form method="get" action="/search" class="filters-form">
+    <label class="sr-only" for="prompt-focus">Optional prompt focus</label>
+    <input type="text" id="prompt-focus" name="focus" value="{{ focus }}" placeholder="Optional focus, e.g. Entra ID roles in Cardiff">
+    <label class="sr-only" for="prompt-output-format">Prompt output format</label>
+    <select id="prompt-output-format" name="output_format">
+      <option value="json" {% if output_format == 'json' %}selected{% endif %}>List output</option>
+      <option value="markdown" {% if output_format == 'markdown' %}selected{% endif %}>Table output</option>
+    </select>
+    <input type="number" name="max_results" value="{{ max_results }}" min="1" max="50" style="width:80px;" aria-label="Maximum results">
+    <button type="submit" class="btn">Refresh prompts</button>
+  </form>
+  <div class="grid-two">
+    <div>
+      <h3>First search prompt</h3>
+      <textarea id="prompt-grok" class="prompt-box" readonly>{{ prompt_grok }}</textarea>
+      <div class="copy-row"><button type="button" class="btn btn-primary" data-copy="prompt-grok">Copy first search prompt</button><span class="muted copy-status"></span></div>
+    </div>
+    <div>
+      <h3>Second search prompt</h3>
+      <textarea id="prompt-gemini" class="prompt-box" readonly>{{ prompt_gemini }}</textarea>
+      <div class="copy-row"><button type="button" class="btn btn-primary" data-copy="prompt-gemini">Copy second search prompt</button><span class="muted copy-status"></span></div>
+    </div>
+  </div>
+  <p class="muted">Context snapshot: {{ context.total_applications }} applications tracked, {{ context.applied_companies | length }} distinct employers applied to, {{ context.shortlist_count }} shortlisted, {{ context.not_applying_count }} not applying.</p>
+</div>
+
+<div class="card" id="boards">
+  <h2>UK job boards</h2>
+  <div class="quick-launcher" id="quick-launcher">
+    <h3>Open searches</h3>
+    <p class="muted">Pick a breadth, type any keywords (or none), choose a location, and every board link below updates instantly. Nothing is submitted anywhere until you click a link.</p>
+    <div class="breadth-toggle" role="group" aria-label="Breadth mode">
+      {% for m in breadth_modes %}
+      <button type="button" class="btn btn-sm breadth-btn{% if m.id == launcher_mode %} btn-primary{% endif %}" data-mode="{{ m.id }}" aria-pressed="{{ 'true' if m.id == launcher_mode else 'false' }}" title="{{ m.hint }}">{{ m.label }}</button>
+      {% endfor %}
+    </div>
+    <p class="muted" id="ql-mode-hint">{% for m in breadth_modes %}{% if m.id == launcher_mode %}{{ m.hint }}{% endif %}{% endfor %}</p>
+    <div class="launcher-bar">
+      <label>Keywords
+        <input type="text" id="ql-keywords" value="{% for m in breadth_modes %}{% if m.id == launcher_mode %}{{ m.keywords }}{% endif %}{% endfor %}" placeholder="Any keywords, e.g. IT, security, analyst, or leave blank">
+      </label>
+      <label for="ql-location">Location
+        <select id="ql-location">
+          {% for l in launcher_locations %}<option value="{{ l.id }}" {% if l.id == 'uk_remote' %}selected{% endif %}>{{ l.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Custom location / town / postcode
+        <input type="text" id="ql-custom" placeholder="e.g. XX1, Swansea, Bath">
+      </label>
+    </div>
+    <div class="launcher-bar">
+      <label class="inline-check" for="ql-remote"><input type="checkbox" id="ql-remote" checked> Include remote-only filter</label>
+      <label class="inline-check" for="ql-drop-salary"><input type="checkbox" id="ql-drop-salary" checked> Drop salary floor</label>
+      <label for="ql-posted">Posted
+        <select id="ql-posted">
+          <option value="any" selected>Any time</option>
+          <option value="7">Posted in last 7 days</option>
+        </select>
+      </label>
+    </div>
+    <div class="preset-chips" aria-label="Broad preset chips">
+      <span class="muted">Broad presets:</span>
+      {% for c in launcher_chips %}
+      <button type="button" class="btn btn-sm chip" data-keywords="{{ c.keywords }}" data-mode="{{ c.mode }}" data-location="{{ c.location }}">{{ c.label }}</button>
+      {% endfor %}
+    </div>
+
+    <div class="launcher-bar" style="margin-top:10px;">
+      <span class="muted">Select:</span>
+      <button type="button" class="btn btn-sm" data-select="core">Select Core UK</button>
+      <button type="button" class="btn btn-sm" data-select="xray">Select company searches</button>
+      <button type="button" class="btn btn-sm" data-select="all">Select All</button>
+      <button type="button" class="btn btn-sm" data-select="none">Select None</button>
+      <button type="button" class="btn btn-sm btn-primary" id="ql-open">Open Selected Boards</button>
+      <button type="button" class="btn btn-sm" id="ql-copy">Copy All Search URLs</button>
+      <span class="muted copy-status" id="ql-status"></span>
+    </div>
+    <h4 style="margin:10px 0 4px;">Core UK boards</h4>
+    <div class="board-links" id="ql-core">
+      {% for l in launcher_links %}{% if l.group == 'core' %}
+      <span class="board-pick"><label class="inline-check"><input type="checkbox" class="ql-check" data-group="core" checked aria-label="Select {{ l.board }}"></label><a href="{{ l.url }}" data-board="{{ l.board }}" target="_blank" rel="noopener noreferrer">{{ l.board }}</a></span>
+      {% endif %}{% endfor %}
+    </div>
+    <h4 style="margin:10px 0 4px;">Company board searches</h4>
+    <p class="muted">These Google searches look across company career boards.</p>
+    <div class="board-links" id="ql-xray">
+      {% for l in launcher_links %}{% if l.group == 'xray' %}
+      <span class="board-pick"><label class="inline-check"><input type="checkbox" class="ql-check" data-group="xray" checked aria-label="Select {{ l.board.replace('ATS X-Ray: ', '') }}"></label><a href="{{ l.url }}" data-board="{{ l.board }}" target="_blank" rel="noopener noreferrer">{{ l.board.replace('ATS X-Ray: ', '') }} boards</a></span>
+      {% endif %}{% endfor %}
+    </div>
+    <form method="post" action="/search/launcher/save" class="inline-edit" id="ql-save-form" style="margin-top:10px;">
+      <input type="hidden" name="keywords" id="ql-save-keywords">
+      <input type="hidden" name="location_id" id="ql-save-location">
+      <input type="hidden" name="custom_location" id="ql-save-custom">
+      <input type="hidden" name="remote_only" id="ql-save-remote">
+      <input type="hidden" name="drop_salary" id="ql-save-salary">
+      <input type="hidden" name="breadth" id="ql-save-breadth">
+      <input type="text" name="name" placeholder="Profile name (optional)" aria-label="Profile name">
+      <button type="submit" class="btn btn-sm btn-emerald">Save as Search Profile</button>
+    </form>
+  </div>
+  <script type="application/json" id="ql-config">{{ launcher_config_json | safe }}</script>
+
+  <p class="muted">Saved search profiles tailored to you. Edit, add or delete them; links open the board search in a new tab.</p>
+  {% for s in searches %}
+  <div class="search-profile">
+    <strong>{{ s.name }}</strong> <span class="muted">{{ s.keywords }} | {{ s.location or 'Any location' }}{% if s.salary_min %} | from GBP {{ '{:,}'.format(s.salary_min) }}{% endif %}{% if s.remote_only %} | remote{% endif %}</span>
+    <div class="board-links">
+      {% for l in s.links %}<a href="{{ l.url }}" target="_blank" rel="noopener noreferrer">{{ l.board }}</a>{% endfor %}
+    </div>
+    <details>
+      <summary class="muted">Edit or delete</summary>
+      <form method="post" action="/search/saved/{{ s.id }}" class="inline-edit">
+        <input type="text" name="name" value="{{ s.name }}" required aria-label="Name">
+        <input type="text" name="keywords" value="{{ s.keywords }}" required aria-label="Keywords">
+        <input type="text" name="location" value="{{ s.location }}" aria-label="Location">
+        <input type="number" name="salary_min" value="{{ s.salary_min or '' }}" aria-label="Minimum salary">
+        <label class="inline-check"><input type="checkbox" name="remote_only" value="1" {% if s.remote_only %}checked{% endif %} aria-label="Remote only for {{ s.name }}"> Remote only</label>
+        <button type="submit" class="btn btn-sm">Save</button>
+      </form>
+      <form method="post" action="/search/saved/{{ s.id }}/delete" class="inline-edit">
+        <button type="submit" class="btn btn-sm btn-red">Delete</button>
+      </form>
+    </details>
+  </div>
+  {% else %}
+  <p class="muted">No saved searches yet. Add one below.</p>
+  {% endfor %}
+  <h3 style="margin-top:14px;">Add a custom search</h3>
+  <form method="post" action="/search/saved" class="inline-edit">
+    <input type="text" name="name" placeholder="Name" required>
+    <input type="text" name="keywords" placeholder="Keywords" required>
+    <input type="text" name="location" placeholder="Location">
+    <input type="number" name="salary_min" placeholder="Min salary">
+    <label class="inline-check"><input type="checkbox" name="remote_only" value="1" aria-label="Remote only"> Remote only</label>
+    <button type="submit" class="btn btn-sm btn-emerald">Save search</button>
+  </form>
+</div>
+
+<div class="card" id="ats-boards">
+  <h2>Company job boards</h2>
+  <p class="muted">Pull roles from enabled company boards. Duplicates are skipped. Google Sheets is not changed. {{ ats_enabled_count }} board(s) can be pulled.</p>
+
+  {% if ats_result %}
+  <div class="alert-box">
+    <strong>{{ ats_result.message }}</strong>
+    {% if ats_result.boards %}
+    <p class="muted">Breadth: {{ ats_result.breadth or ('focused' if ats_result.keyword_filter else 'wide_open') }}. Keyword filter: {{ 'on' if ats_result.keyword_filter else 'off (all roles)' }}. Location scope: {{ ats_result.location_scope or ('uk_remote' if ats_result.location_filter else 'anywhere') }}.</p>
+    <div class="table-wrap">
+      <table class="data-table app-list">
+        <thead><tr><th>Company</th><th class="hide-phone">Board</th><th class="hide-phone">Roles seen</th><th class="hide-phone">Matched</th><th>Added</th><th class="hide-phone">Duplicates</th><th class="hide-phone">Status</th></tr></thead>
+        <tbody>
+          {% for b in ats_result.boards %}
+          <tr>
+            <td>{{ b.company | plain_employer }}<div class="cell-sub hide-desktop">{{ b.ats_type }} · {{ b.message }}</div></td><td class="hide-phone">{{ b.ats_type }}</td><td class="hide-phone">{{ b.fetched }}</td><td class="hide-phone">{{ b.matched }}</td><td>{{ b.inserted }}</td><td class="hide-phone">{{ b.duplicates }}</td>
+            <td class="hide-phone"><span class="badge {{ 'badge-emerald' if b.ok else 'badge-amber' }}">{{ b.message }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% set added = [] %}
+    {% for b in ats_result.boards %}{% for l in b.leads %}{% if l.status == 'inserted' %}{% if added.append(l) %}{% endif %}{% endif %}{% endfor %}{% endfor %}
+    {% if added %}
+    <h3 style="margin-top:10px;">New leads added</h3>
+    <ul>
+      {% for l in added %}<li><a href="/jobs/{{ l.job_id }}">{{ l.company | plain_employer }}: {{ l.title }}</a> <span class="muted">fit {{ l.fit_score }}, {{ l.recommendation }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% endif %}
+    {% if ats_result.import %}
+    <details style="margin-top:8px;"><summary>Import details</summary>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Line</th><th>Company</th><th>Board</th><th>Result</th><th>Detail</th></tr></thead>
+          <tbody>
+            {% for r in ats_result.import.rows %}
+            <tr><td>{{ r.line }}</td><td>{{ r.company | plain_employer }}</td><td>{{ r.url }}</td><td>{{ r.status }}</td><td class="muted">{{ r.reason }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <form method="post" action="/search/ats-boards/pull" class="inline-edit" style="margin-bottom:10px;">
+    <label for="ats-breadth">Breadth
+      <select id="ats-breadth" name="breadth">
+        {% for value, label in ats_breadth_choices %}<option value="{{ value }}" {% if value == 'broad' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="ats-location-scope">Location scope
+      <select id="ats-location-scope" name="location_scope">
+        {% for value, label in location_scope_choices %}<option value="{{ value }}" {% if value == 'uk_remote' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">Pull enabled boards</button>
+  </form>
+
+  <details>
+    <summary>Company board list</summary>
+  <div class="table-wrap ats-boards-table">
+    <table class="data-table app-list">
+      <thead><tr><th>Company</th><th class="hide-phone">Board</th><th class="hide-phone">Type</th><th class="hide-phone">Link</th><th class="hide-phone">Enabled</th><th class="hide-phone">Last pull</th><th class="hide-phone">Actions</th></tr></thead>
+      <tbody>
+        {% for b in ats_boards %}
+        <tr>
+          <td>
+            {{ b.company | plain_employer }}{% if b.tags %}<div class="muted">{{ b.tags }}</div>{% endif %}
+            <div class="cell-sub hide-desktop">{{ b.ats_type | capitalize }} · {% if b.enabled %}Enabled{% else %}Disabled{% endif %}</div>
+            <div class="text-actions hide-desktop">
+              <a href="{{ b.board_url }}" target="_blank" rel="noopener noreferrer">Open</a>
+              {% if b.pullable %}
+              <form method="post" action="/search/ats-boards/{{ b.id }}/pull">
+                <button type="submit">Pull</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+          <td class="hide-phone"><span class="badge {{ 'badge-sky' if b.ats_type == 'ashby' else ('badge-emerald' if b.ats_type == 'greenhouse' else 'badge-slate') }}">{{ b.ats_type | capitalize }}</span></td>
+          <td class="hide-phone"><span class="badge {{ 'badge-sky' if b.pullable else 'badge-slate' }}">{% if b.pullable %}Can pull{% else %}Open page{% endif %}</span></td>
+          <td class="hide-phone"><a href="{{ b.board_url }}" target="_blank" rel="noopener noreferrer">{{ b.board_slug }}</a></td>
+          <td class="hide-phone">
+            <form method="post" action="/search/ats-boards/{{ b.id }}/toggle" class="inline-edit">
+              <span class="badge {{ 'badge-emerald' if b.enabled else 'badge-slate' }}">{{ 'Enabled' if b.enabled else 'Disabled' }}</span>
+              <button type="submit" class="btn btn-sm">{{ 'Disable' if b.enabled else 'Enable' }}</button>
+            </form>
+          </td>
+          <td class="hide-phone muted">{% if b.last_pulled_at %}{{ b.last_pulled_at | uk_time }}<br>{% endif %}{{ b.last_status or 'Not pulled yet' }}</td>
+          <td class="hide-phone">
+            <div class="inline-edit">
+              {% if b.pullable %}
+              <form method="post" action="/search/ats-boards/{{ b.id }}/pull" class="inline-edit">
+                <button type="submit" class="btn btn-sm btn-emerald">Pull</button>
+              </form>
+              {% else %}
+              <a class="btn btn-sm" href="{{ b.board_url }}" target="_blank" rel="noopener noreferrer">Open careers page</a>
+              {% endif %}
+              <form method="post" action="/search/ats-boards/{{ b.id }}/delete" class="inline-edit" onsubmit="return confirm('Remove {{ b.company }} from the board list? Leads already pulled are kept.');">
+                <button type="submit" class="btn btn-sm btn-red">Remove</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No company boards yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  </details>
+
+  <div class="grid-two" style="margin-top:14px;">
+    <div>
+      <h3>Add a Board</h3>
+      <p class="muted">Paste a company board link, for example https://jobs.ashbyhq.com/example-company.</p>
+      <form method="post" action="/search/ats-boards/add" class="inline-edit">
+        <input type="url" name="url" placeholder="Board URL" required aria-label="Board URL">
+        <input type="text" name="company" placeholder="Company name (optional)" aria-label="Company name">
+        <button type="submit" class="btn btn-sm btn-emerald">Add board</button>
+      </form>
+    </div>
+    <div>
+      <h3>Import a board list</h3>
+      <p class="muted">Upload a spreadsheet of company career pages. Boards already listed are skipped.</p>
+      <form method="post" action="/search/ats-boards/import-csv" enctype="multipart/form-data">
+        <input type="file" name="csv_file" accept=".csv,text/csv" aria-label="Spreadsheet file">
+        <details style="margin-top:6px;"><summary>Or paste a list</summary>
+          <textarea name="csv_text" rows="4" style="width:100%;" placeholder="company, careers link"></textarea>
+        </details>
+        <button type="submit" class="btn btn-sm btn-emerald" style="margin-top:6px;">Import list</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="feeds">
+  <h2>Public job feeds</h2>
+  <p class="muted">Optional extra sources. Tick the feeds you want, then pull.</p>
+  <form method="post" action="/search/pull-feeds">
+    <input type="hidden" name="feeds_present" value="1">
+    <div class="launcher-bar">
+      <label for="feed-breadth">Breadth
+        <select id="feed-breadth" name="breadth">
+          {% for value, label in feed_breadth_choices %}<option value="{{ value }}" {% if value == 'broad' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label for="feed-location-scope">Location scope
+        <select id="feed-location-scope" name="location_scope">
+          {% for value, label in location_scope_choices %}<option value="{{ value }}" {% if value == 'uk_remote' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="launcher-bar">
+      <span class="muted">Feeds:</span>
+      {% for f in public_feeds %}<label class="inline-check" for="feed-{{ f.id }}"><input type="checkbox" id="feed-{{ f.id }}" name="feeds" value="{{ f.id }}" checked> {{ f.name }}</label>{% endfor %}
+    </div>
+    <button type="submit" class="btn">Pull public feeds now</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Recent imports</h2>
+  <div class="table-wrap">
+    <table class="data-table app-list">
+      <thead><tr><th>When</th><th class="hide-phone">How</th><th class="hide-phone">From</th><th class="hide-phone">Received</th><th>Added</th><th class="hide-phone">Duplicates</th><th class="hide-phone">Invalid</th></tr></thead>
+      <tbody>
+        {% for r in recent_runs %}
+        <tr>
+          <td>{{ r.created_at | uk_time }}<div class="cell-sub hide-desktop">{{ r.channel | plain_import_label }} · {{ r.source | plain_import_label }}</div></td><td class="hide-phone">{{ r.channel | plain_import_label }}</td><td class="hide-phone">{{ r.source | plain_import_label }}</td><td class="hide-phone">{{ r.received_count }}</td><td>{{ r.inserted_count }}</td><td class="hide-phone">{{ r.duplicate_count }}</td><td class="hide-phone">{{ r.invalid_count }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No imports yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var ta = document.getElementById(btn.getAttribute('data-copy'));
+      var status = btn.parentElement.querySelector('.copy-status');
+      function done(ok) { if (status) { status.textContent = ok ? 'Copied to clipboard.' : 'Press Ctrl+C to copy the selected text.'; } }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(ta.value).then(function () { done(true); }, function () { ta.select(); done(false); });
+      } else {
+        ta.focus(); ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        done(ok);
+      }
+    });
+  });
+});
+</script>
+<script>
+(function () {
+  var root = document.getElementById('quick-launcher');
+  if (!root) { return; }
+  var cfg = JSON.parse(document.getElementById('ql-config').textContent);
+  var mode = root.querySelector('.breadth-btn.btn-primary') ? root.querySelector('.breadth-btn.btn-primary').getAttribute('data-mode') : 'broad';
+  var kwEl = document.getElementById('ql-keywords');
+  var locEl = document.getElementById('ql-location');
+  var customEl = document.getElementById('ql-custom');
+  var remoteEl = document.getElementById('ql-remote');
+  var salaryEl = document.getElementById('ql-drop-salary');
+  var postedEl = document.getElementById('ql-posted');
+  var statusEl = document.getElementById('ql-status');
+
+  function slug(t) { return (t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, ''); }
+  function qp(t) { return encodeURIComponent(t || '').replace(/%20/g, '+'); }
+  function plain(kw) { return (kw || '').replace(/["()]/g, ' ').replace(/\b(OR|AND|NOT)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function qs(pairs) { var items = pairs.filter(Boolean).map(function (p) { return p[0] + '=' + p[1]; }); return items.length ? '?' + items.join('&') : ''; }
+  function findLoc(id) { for (var i = 0; i < cfg.locations.length; i++) { if (cfg.locations[i].id === id) { return cfg.locations[i]; } } return null; }
+  function modeKeywords(id) { for (var i = 0; i < cfg.modes.length; i++) { if (cfg.modes[i].id === id) { return cfg.modes[i].keywords; } } return ''; }
+  function modeHint(id) { for (var i = 0; i < cfg.modes.length; i++) { if (cfg.modes[i].id === id) { return cfg.modes[i].hint; } } return ''; }
+
+  function build() {
+    var kw = (kwEl.value || '').trim();
+    var locationId = locEl.value;
+    var custom = (customEl.value || '').trim();
+    var loc = findLoc(locationId) || findLoc('uk_remote');
+    var locText = loc.location;
+    var remote = remoteEl.checked;
+    if (custom) { locationId = 'custom'; locText = custom; }
+    var xrayLoc = (locationId !== 'custom' && loc.xray) ? loc.xray : '';
+    var sal = (mode === 'wide_open' || salaryEl.checked) ? 0 : cfg.salary_floor;
+    var recent = postedEl.value === '7';
+    var anywhere = locationId === 'anywhere';
+    var qBool = qp(kw), pl = plain(kw), qPlain = qp(pl), slugKw = slug(pl);
+    var pathLoc = '';
+    if (!remote && locText && locationId !== 'uk_wide' && locationId !== 'uk_hubs') { pathLoc = '/in-' + slug(locText); }
+    var reedLoc = pathLoc.replace('/in-', '-in-');
+    var textLoc = (remote || anywhere) ? '' : locText;
+    var lq = qp(textLoc);
+    var linkedinLoc = (locationId === 'uk_remote' || locationId === 'uk_wide') ? 'United Kingdom' : (anywhere ? '' : locText);
+    var reedBase = slugKw ? 'https://www.reed.co.uk/jobs/' + slugKw + '-jobs' + reedLoc : 'https://www.reed.co.uk/jobs' + (reedLoc ? '/' + reedLoc.replace(/^-/, '') : '');
+    var cwBase = slugKw ? 'https://www.cwjobs.co.uk/jobs/' + slugKw + pathLoc : 'https://www.cwjobs.co.uk/jobs' + pathLoc;
+    var tjBase = slugKw ? 'https://www.totaljobs.com/jobs/' + slugKw + pathLoc : 'https://www.totaljobs.com/jobs' + pathLoc;
+    var out = {
+      'LinkedIn': 'https://www.linkedin.com/jobs/search/?keywords=' + qBool + (linkedinLoc ? '&location=' + qp(linkedinLoc) : '') + (remote ? '&f_WT=2' : '') + (recent ? '&f_TPR=r604800' : ''),
+      'Reed': reedBase + qs([sal ? ['salaryfrom', String(sal)] : null, remote ? ['remote', 'true'] : null, recent ? ['datecreatedoffset', 'LastWeek'] : null]),
+      'CWJobs': cwBase + qs([sal ? ['salary', String(sal)] : null, sal ? ['salarytypeid', '1'] : null, remote ? ['remote', 'true'] : null]),
+      'Totaljobs': tjBase + qs([sal ? ['salary', String(sal)] : null, remote ? ['remote', 'true'] : null]),
+      'Indeed UK': 'https://uk.indeed.com/jobs?q=' + qBool + '&l=' + qp((remote && !textLoc) ? 'Remote' : textLoc) + (sal ? '&salary=' + sal : '') + (recent ? '&fromage=7' : ''),
+      'Civil Service Jobs': 'https://www.civilservicejobs.service.gov.uk/csr/index.cgi?SID=&keywords=' + qPlain + (lq ? '&location=' + lq : ''),
+      'NHS Jobs': 'https://www.jobs.nhs.uk/candidate/search/results?keyword=' + qPlain + '&location=' + lq,
+      'Welcome to the Jungle': 'https://www.welcometothejungle.com/en/jobs?query=' + qPlain + (remote ? '&remote=true' : ''),
+      'Glassdoor UK': 'https://www.glassdoor.co.uk/Job/jobs.htm?sc.keyword=' + qPlain + (lq ? '&locKeyword=' + lq : '') + (recent ? '&fromAge=7' : ''),
+      'Technojobs': 'https://www.technojobs.co.uk/search.phtml?keywords=' + qPlain + (lq ? '&location=' + lq : '') + (sal ? '&salary=' + sal : ''),
+      'Adzuna': 'https://www.adzuna.co.uk/search?q=' + qPlain + (lq ? '&w=' + lq : '') + (sal ? '&salary_from=' + sal : '') + (recent ? '&max_days_old=7' : ''),
+      'Google Jobs': 'https://www.google.com/search?ibp=htl;jobs&q=' + qp([pl || 'jobs', textLoc || (remote ? 'remote' : '')].filter(Boolean).join(' ')) + (recent ? '&tbs=qdr:w' : '')
+    };
+    var sites = { 'ATS X-Ray: Ashby': 'jobs.ashbyhq.com', 'ATS X-Ray: Greenhouse': 'job-boards.greenhouse.io', 'ATS X-Ray: Lever': 'jobs.lever.co', 'ATS X-Ray: Workable': 'apply.workable.com' };
+    Object.keys(sites).forEach(function (board) {
+      var parts = ['site:' + sites[board]];
+      if (kw) { parts.push(/\bOR\b/.test(kw) ? '(' + kw + ')' : kw); }
+      if (anywhere) { parts.push('remote'); }
+      else if (remote) { parts.push('(UK OR "United Kingdom" OR remote)'); }
+      else if (xrayLoc) { parts.push(xrayLoc); }
+      else if (textLoc && locationId !== 'uk_wide' && locationId !== 'uk_hubs') { parts.push(textLoc.indexOf(' ') >= 0 ? '"' + textLoc + '"' : textLoc); }
+      else if ((locationId === 'uk_wide' || locationId === 'uk_hubs') && !xrayLoc) { parts.push('UK'); }
+      out[board] = 'https://www.google.com/search?q=' + encodeURIComponent(parts.join(' ')).replace(/\(/g, '%28').replace(/\)/g, '%29') + (recent ? '&tbs=qdr:w' : '');
+    });
+    return out;
+  }
+
+  function refresh() {
+    var urls = build();
+    root.querySelectorAll('a[data-board]').forEach(function (a) {
+      var u = urls[a.getAttribute('data-board')];
+      if (u) { a.setAttribute('href', u); }
+    });
+    document.getElementById('ql-mode-hint').textContent = modeHint(mode);
+  }
+
+  function setMode(id, fillKeywords) {
+    mode = id;
+    root.querySelectorAll('.breadth-btn').forEach(function (b) {
+      var on = b.getAttribute('data-mode') === id;
+      b.classList.toggle('btn-primary', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (fillKeywords) { kwEl.value = modeKeywords(id); }
+    if (id === 'wide_open') { salaryEl.checked = true; }
+    refresh();
+  }
+
+  function defaultRemoteForLocation() {
+    var custom = (customEl.value || '').trim();
+    if (custom) { remoteEl.checked = /remote/i.test(custom); return; }
+    var loc = findLoc(locEl.value);
+    remoteEl.checked = !!(loc && loc.remote);
+  }
+
+  root.querySelectorAll('.breadth-btn').forEach(function (b) {
+    b.addEventListener('click', function () { setMode(b.getAttribute('data-mode'), true); });
+  });
+  root.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () {
+      customEl.value = '';
+      locEl.value = c.getAttribute('data-location');
+      defaultRemoteForLocation();
+      kwEl.value = c.getAttribute('data-keywords');
+      setMode(c.getAttribute('data-mode'), false);
+    });
+  });
+  [kwEl, remoteEl, salaryEl, postedEl].forEach(function (el) { el.addEventListener('input', refresh); el.addEventListener('change', refresh); });
+  locEl.addEventListener('change', function () { customEl.value = ''; defaultRemoteForLocation(); refresh(); });
+  customEl.addEventListener('input', function () { defaultRemoteForLocation(); refresh(); });
+
+  root.querySelectorAll('[data-select]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var which = b.getAttribute('data-select');
+      root.querySelectorAll('.ql-check').forEach(function (cb) {
+        cb.checked = which === 'all' || (which !== 'none' && cb.getAttribute('data-group') === which);
+      });
+    });
+  });
+
+  function selectedLinks() {
+    var links = [];
+    root.querySelectorAll('.board-pick').forEach(function (pick) {
+      var cb = pick.querySelector('.ql-check');
+      if (cb && cb.checked) { links.push(pick.querySelector('a[data-board]')); }
+    });
+    return links;
+  }
+
+  document.getElementById('ql-open').addEventListener('click', function () {
+    var links = selectedLinks();
+    if (!links.length) { statusEl.textContent = 'Tick at least one board first.'; return; }
+    var blocked = 0;
+    links.forEach(function (a) {
+      var w = window.open(a.getAttribute('href'), '_blank');
+      if (!w) { blocked += 1; } else { w.opener = null; }
+    });
+    statusEl.textContent = blocked ? (blocked + ' tab(s) blocked by your popup blocker. Use Copy All Search URLs instead.') : ('Opened ' + links.length + ' board(s).');
+  });
+
+  document.getElementById('ql-copy').addEventListener('click', function () {
+    var links = selectedLinks();
+    if (!links.length) { links = Array.prototype.slice.call(root.querySelectorAll('a[data-board]')); }
+    var text = links.map(function (a) { return a.getAttribute('data-board') + ': ' + a.getAttribute('href'); }).join('\n');
+    function done(ok) { statusEl.textContent = ok ? ('Copied ' + links.length + ' search URL(s).') : 'Copy failed. Open the boards individually instead.'; }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta); done(ok);
+    }
+  });
+
+  document.getElementById('ql-save-form').addEventListener('submit', function () {
+    document.getElementById('ql-save-keywords').value = kwEl.value;
+    document.getElementById('ql-save-location').value = (customEl.value || '').trim() ? 'custom' : locEl.value;
+    document.getElementById('ql-save-custom').value = customEl.value;
+    document.getElementById('ql-save-remote').value = remoteEl.checked ? '1' : '0';
+    document.getElementById('ql-save-salary').value = salaryEl.checked ? '1' : '0';
+    document.getElementById('ql-save-breadth').value = mode;
+  });
+
+  refresh();
+})();
+</script>
+{% endblock %}
